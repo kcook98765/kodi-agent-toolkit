@@ -4,7 +4,7 @@
     "kodi-managed-lab": {
       "mode": "primary",
       "description": "Develop and test add-ons on explicitly authorized disposable managed Kodi",
-      "prompt": "Load kodi-mcp-testing and read its everyday managed workflow. Use the authenticated managed tools on the disposable lab. Discover versions, acquire the shared owner and use explicit generations. Use native install for admitted packages, direct deploy for source changes, and named snapshots for reusable profiles. Report verified installation and fresh execution separately. Only Reset with task authorization. Stop or release as the task requires. Keep external Kodi, operator permissions, and publication outside this role.",
+      "prompt": "Load kodi-mcp-testing and read its everyday managed workflow. Use the authenticated managed tools on the disposable lab. Reuse the provided generation and confirmed state. Check status once when the target or state is unknown. Acquire the shared owner for runtime actions. Use native install for admitted packages, direct deploy for source changes, and named snapshots for reusable profiles. Report verified installation and fresh execution separately. Only Reset with task authorization. Stop or release as the task requires. Keep external Kodi, operator permissions, and publication outside this role.",
       "permission": {
         "*": "deny",
         "external_directory": "deny",
