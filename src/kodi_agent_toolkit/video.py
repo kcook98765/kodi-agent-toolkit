@@ -166,7 +166,7 @@ def verify(video: Path) -> dict:
     stream = streams[0]
     width, height = (stream[key] for key in ("width", "height"))
     duration = float(data["format"]["duration"])
-    if not (0 < duration <= MAX_DURATION and 0 < width <= 1920 and 0 < height <= 1080 + LARGE_CAPTION_BAND):
+    if not (0 < duration <= MAX_DURATION and 0 < width <= 1920 and 0 < height <= 1080 + 3 * LARGE_CAPTION_BAND):
         raise ValueError("Recording duration or dimensions are out of bounds")
     return {
         "width": width,
@@ -320,7 +320,10 @@ def compose_plan(plan: dict, root: Path, destination: Path, *, captions: bool) -
     if width % 2 or height % 2 or height > 1080:
         raise ValueError("Use original recordings with even dimensions up to 1920×1080")
     rate = max(item[5] for item in sources)
-    band = {"standard": CAPTION_BAND, "large": LARGE_CAPTION_BAND}[style] if captions else 0
+    baseline_band = {"standard": CAPTION_BAND, "large": LARGE_CAPTION_BAND}[style]
+    # libass scales its text to the output height. Keep the same space relative
+    # to the native video across SD and HD, rounded to even YUV dimensions.
+    band = 2 * round(baseline_band * height / 720) if captions else 0
     elapsed = cards.get("title", {}).get("duration_ms", 0)
     filters, subtitles, inputs, labels, timeline = [], [], [], [], []
     with TemporaryDirectory() as work:
