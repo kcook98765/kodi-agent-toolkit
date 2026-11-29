@@ -4,7 +4,7 @@ description: "Run authorized Kodi Lab managed-v2 development, installation, snap
 license: MIT
 ---
 
-For managed development read [the everyday workflow](references/managed-agent-workflow.md). Use the exact tools shown by authenticated discovery. Check [the current contract](references/current-contract.md) for arguments and result meanings. For external Kodi use [the external workflow](references/mcp.md) with its own credential and target grant.
+For managed development read [the everyday workflow](references/managed-agent-workflow.md). Use the exact tools shown by authenticated discovery and consult [the current contract](references/current-contract.md) for unfamiliar arguments or results. For external Kodi use [the external workflow](references/mcp.md) with its own credential and target grant.
 
 One working profile exists per version, with one running Kodi across versions. Acquire the managed owner before using native tools and release it when done. Use an existing approved runtime and explicit generation. Keep source workspaces and saved snapshots private. A Reset replaces the working profile and needs task authorization. Check private snapshot capacity and reuse an equivalent checkpoint before saving. Review task-temporary snapshots at closeout according to the managed workflow.
 

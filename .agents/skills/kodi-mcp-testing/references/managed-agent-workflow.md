@@ -1,6 +1,18 @@
 # Everyday managed development
 
-1. Use `managed_status` to discover generations. Choose `matrix` (19.5 for new legacy profiles, with some retained 19.4 profiles), `nexus` (20.5), `omega` (21.3) or `piers` (22.0 RC2, preview). Matrix's installed media libraries have known maintenance gaps. Piers supports live noVNC and navigation. Its reviewed X11/GLES build cannot return native screenshots. Use an exact available reviewed runtime. Call `managed_acquire` once per work period. With that lease, `managed_prepare` creates an unprepared working profile and `managed_start` returns native Kodi and authenticated Bridge readiness. Reuse a ready profile when appropriate.
+Use one status call when the target, owner or runtime state is unknown. Carry
+forward confirmed state from Start, Stop, and Release within the same work
+period. Discover the tool contract at connection or when capabilities change.
+
+For a text edit to an installed add-on with an open workspace, read the file
+once, edit with its digest, stop if running, deploy, start, launch and check one
+fresh marker or relevant UI state. Keep the lease for the sequence. A new ZIP,
+dependency install, full workspace listing and fresh preparation are unnecessary
+for this path. Save screenshots for a distinct visual result or an unexpected
+dialog. Use the existing workspace and file digest returned by a successful edit
+for a follow-up to that same file.
+
+1. Use the requested generation or discover one with `managed_status`. Choose `matrix` (19.5 for new legacy profiles, with some retained 19.4 profiles), `nexus` (20.5), `omega` (21.3) or `piers` (22.0 RC2, preview). Matrix's installed media libraries have known maintenance gaps. Piers supports live noVNC and navigation. Its reviewed X11/GLES build cannot return native screenshots. Use an exact available reviewed runtime. Call `managed_acquire` once per work period. With that lease, `managed_prepare` creates a working profile when needed and `managed_start` returns native Kodi and authenticated Bridge readiness. Reuse a ready profile when appropriate.
 2. Create or edit source locally at the actual add-on root, or use an existing ZIP. Validate on the intended [static lane](../../kodi-version-compatibility/references/versions.md). Package under one top-level add-on ID directory. Use the Toolkit's local `managed-package-import` command with the operator's approved connection. It uploads the exact ZIP bytes and returns an admitted digest. The managed transfer limit is 32 MiB. For server-side source, call `managed_workspace_open` with that digest. `managed_workspace_package` admits a ZIP from an existing private workspace. For an intentional full workspace update, admit the new complete ZIP and open its digest with `replace="true"`. Deploy separately.
 3. Call `managed_addon_install` once with the admitted `addon`, `version` and `digest` and explicit `generation`. The operator provisions the reviewed private dependency catalog. The application stages the private managed repository, selects the exact package, handles authorized native confirmations and any temporary Estuary switch, and asks Kodi to resolve dependencies. Check the verified package, dependency results and enablement. The same operation supports higher versions and changed-content replacements at the same version. A verified package receipt can include `interaction.state=dialog_observed`. Check a known first-run prompt and configure the add-on separately. Confirm execution separately with `managed_addon_launch` and fresh `managed_logs` or UI evidence.
 4. For ordinary source edits, use `managed_workspace_read` and `managed_workspace_edit` with the current file digest. Validate changed source with the matching Toolkit interpreter on a local tree representing the intended edit. When the supplied MCP contract requires a stopped profile, use `managed_stop`, `managed_workspace_deploy`, then `managed_start`. If deploy reports `review_required`, review the exact generated paths and digests before using its `review` digest. Launch and observe fresh results. Keep the version and existing dependencies for ordinary edits. Use native installation again to change dependency declarations or test package behavior.
@@ -9,6 +21,13 @@
 7. To switch versions, keep the lease, stop the running generation, and start the other prepared generation. Each has its own working profile. No Bridge pairing step is needed. Stop when the task calls for it, then `managed_release` to let another agent use the lab. A human Take Control conflict requires release of the existing owner through the normal workflow.
 
 An installation result can be unknown even after dispatch. Preserve the observed result and relevant status and report the unresolved step. Ask the operator to recover a pending operation before repeating a mutation. Bootstrap and acquisition of a missing reviewed image belong to the site's normal admin flow.
+
+If a file digest is stale, reread that file and review the change before
+editing. If deploy reports that Kodi is running, stop once and use the
+successful Stop response as the precondition for deploy. If Stop or a mutation
+is unconfirmed, inspect the recorded operation with one status call and wait
+for reconciliation. Keep the exact package digest and explicit service consent
+for each install that requires it.
 
 ## Snapshot checkpoints
 
