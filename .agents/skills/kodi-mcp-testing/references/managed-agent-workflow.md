@@ -29,6 +29,11 @@ is unconfirmed, inspect the recorded operation with one status call and wait
 for reconciliation. Keep the exact package digest and explicit service consent
 for each install that requires it.
 
+For a confirmed `unexpected_window_before_install`, inspect the GUI. If the
+add-on's view is still open and no dialog needs attention, use
+`managed_navigate` with `action="home"`. Verify Home or the Add-on Browser
+before retrying the same approved package.
+
 ## Snapshot checkpoints
 
 - Before saving, use `managed_snapshot_list` with `include_capacity="true"`
