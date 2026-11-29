@@ -24,7 +24,7 @@ The following versions/licenses match the lock and installed distribution metada
 | Distribution | Pinned version | License |
 |---|---|---|
 | [ast_serialize](https://github.com/mypyc/ast_serialize) | 0.13.0 | MIT |
-| [certifi](https://github.com/certifi/python-certifi) | 2026.7.22 | MPL-2.0 |
+| [certifi](https://github.com/certifi/python-certifi) | 2026.10.19 | MPL-2.0 |
 | [charset-normalizer](https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md) | 3.5.2 | MIT |
 | [colorama](https://github.com/tartley/colorama) | 0.4.6 | BSD-3-Clause |
 | [elementpath](https://github.com/sissaschool/elementpath) | 5.1.4 | MIT |

@@ -11,7 +11,7 @@
   },
   {
     "name": "certifi",
-    "version": "2026.7.22",
+    "version": "2026.10.19",
     "license": "MPL-2.0",
     "home_page": {
       "Homepage": "https://github.com/certifi/python-certifi",
@@ -149,7 +149,7 @@
   },
   {
     "name": "pillow",
-    "version": "12.3.0",
+    "version": "13.0.0",
     "license": "MIT-CMU",
     "home_page": {
       "Changelog": "https://github.com/python-pillow/Pillow/releases",
@@ -160,7 +160,7 @@
       "Release notes": "https://pillow.readthedocs.io/en/stable/releasenotes/index.html",
       "Source": "https://github.com/python-pillow/Pillow"
     },
-    "wheel_hash_count": 86
+    "wheel_hash_count": 82
   },
   {
     "name": "polib",
@@ -195,7 +195,7 @@
   },
   {
     "name": "setuptools",
-    "version": "84.0.0",
+    "version": "84.1.0",
     "license": "MIT",
     "home_page": {
       "Changelog": "https://setuptools.pypa.io/en/stable/history.html",
