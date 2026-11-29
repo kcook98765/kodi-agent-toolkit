@@ -34,11 +34,13 @@ py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip check
 .venv\Scripts\python.exe scripts/fetch-indexes.py --cache .local/index-cache
 .venv\Scripts\python.exe -m kodi_agent_toolkit.cli discover fixtures/valid
-.venv\Scripts\python.exe -m kodi_agent_toolkit.cli validate fixtures/valid/script.toolkit.sample --branch nexus --cache .local/index-cache > .local/validation.json
+cmd.exe /d /c '.venv\Scripts\python.exe -m kodi_agent_toolkit.cli validate fixtures/valid/script.toolkit.sample --branch nexus --cache .local/index-cache > .local/validation.json'
 .venv\Scripts\python.exe -m kodi_agent_toolkit.cli report-build fixtures/valid/script.toolkit.sample --validation .local/validation.json --markdown
 ```
 
-These examples invoke the venv interpreter directly. If you activate that
+The Windows example uses `cmd.exe` for byte-preserving redirection of the
+JSON report across PowerShell versions. These examples invoke the venv
+interpreter directly. If you activate that
 venv, the same CLI is available as `kodi-toolkit`. Use the venv interpreter
 in your editor for Kodi API completion. Stubs describe signatures only.
 
@@ -88,7 +90,8 @@ the available stubs.
 | Native Windows 11 / Python 3.12.3 | Fresh hash-locked install, discovery, review, actual checker/type validation and applicable offline regressions. Some symlink and POSIX cases were skipped. Windows junctions were tested. Native OpenCode execution and cleanup remain unqualified. |
 | macOS and other architectures | Platform-specific execution and wheel availability remain unqualified. |
 
-Use separate Windows and Linux venvs. If you use WSL, use Linux paths with
+Use a cache path without parent traversal components. Use separate Windows
+and Linux venvs. If you use WSL, use Linux paths with
 its Linux interpreter. Translate Windows paths with `wslpath` when crossing
 into WSL. Native Windows metadata acquisition once returned HTTP 429 and
 left no accepted cache. The subsequent run used an explicitly selected
