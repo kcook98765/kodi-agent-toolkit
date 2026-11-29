@@ -245,6 +245,12 @@ def srt_time(ms: int) -> str:
 
 
 def read_plan(manifest: Path) -> dict:
+    return read_plan_with_digest(manifest)[0]
+
+
+def read_plan_with_digest(manifest: Path) -> tuple[dict, str]:
+    if not manifest.is_file():
+        raise ValueError("Select a regular local composition plan or receipt")
     with manifest.open("rb") as file:
         raw = file.read(64 * 1024 + 1)
     if len(raw) > 64 * 1024:
@@ -252,7 +258,7 @@ def read_plan(manifest: Path) -> dict:
     plan = json.loads(raw)
     if not isinstance(plan, dict):
         raise ValueError("Use a JSON object for the composition plan")
-    return plan
+    return plan, hashlib.sha256(raw).hexdigest()
 
 
 def _cards(plan: dict) -> dict:

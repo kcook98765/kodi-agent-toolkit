@@ -236,6 +236,17 @@ class VideoTests(unittest.TestCase):
             raise ValueError("Caption sample differs from the expected band")
         return data
 
+    def test_plan_digest_is_for_the_bounded_parsed_bytes(self) -> None:
+        path = self.root / "receipt.json"
+        raw = b'{  "state": "ready" }\n'
+        path.write_bytes(raw)
+        self.assertEqual(video.read_plan_with_digest(path), ({"state": "ready"}, sha256(raw).hexdigest()))
+        path.write_bytes(raw + b" " * (64 * 1024))
+        with self.assertRaisesRegex(ValueError, "size limit"):
+            video.read_plan_with_digest(path)
+        with self.assertRaisesRegex(ValueError, "regular local"):
+            video.read_plan_with_digest(self.root)
+
     def test_download_refuses_untrusted_origin_and_id(self) -> None:
         with self.assertRaisesRegex(ValueError, "finalized recording ID"):
             video.download(

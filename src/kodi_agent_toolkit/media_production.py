@@ -14,6 +14,8 @@ from . import video
 
 
 def _hash(path: Path) -> str:
+    if not path.is_file():
+        raise ValueError("Select a regular local media file or sidecar")
     digest = sha256()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(65536), b""):
@@ -77,8 +79,7 @@ def _metadata(plan: dict) -> tuple[dict, str]:
 
 
 def _receipt_fields(path: Path, expected: str, original: dict) -> dict:
-    receipt_digest = _hash(path)
-    receipt = video.read_plan(path)
+    receipt, receipt_digest = video.read_plan_with_digest(path)
     recording, started = receipt["recording"], receipt["started_at"]
     if (
         not isinstance(recording, str) or not video.ID_PATTERN.fullmatch(recording)
@@ -97,15 +98,15 @@ def _receipt_fields(path: Path, expected: str, original: dict) -> dict:
             "receipt_sha256": receipt_digest}
 
 
-def _originals(plan: dict, root: Path) -> tuple[list[dict], dict[Path, str]]:
+def _originals(plan: dict, root: Path) -> tuple[list[dict], dict[Path, str], dict[Path, str]]:
     segments = plan.get("segments")
     if not isinstance(segments, list) or not 1 <= len(segments) <= video.MAX_SEGMENTS:
         raise ValueError("Supply an ordered list of up to 12 local videos")
-    rows, preserved = [], {}
+    rows, preserved, receipts = [], {}, {}
     for segment in segments:
         source = root / segment["video"]
-        expected = _hash(source)
         original = video.verify(source)
+        expected = _hash(source)
         preserved[source] = expected
         row = {"sha256": expected, "native": original}
         if "receipt" in segment:
@@ -114,14 +115,14 @@ def _originals(plan: dict, root: Path) -> tuple[list[dict], dict[Path, str]]:
                 raise ValueError("Supply the finalized receipt path or omit receipt for local media")
             receipt_path = root / receipt
             fields = _receipt_fields(receipt_path, expected, original)
-            preserved[receipt_path] = fields["receipt_sha256"]
+            receipts[receipt_path] = fields["receipt_sha256"]
             row.update(fields)
         if segment.get("comments"):
             sidecar = root / segment["comments"]
             preserved[sidecar] = _hash(sidecar)
             row["comments_sha256"] = preserved[sidecar]
         rows.append(row)
-    return rows, preserved
+    return rows, preserved, receipts
 
 
 def _offset(value: object, duration: float) -> int:
@@ -139,7 +140,7 @@ def produce(manifest: Path, destination: Path) -> dict:
     """Render a video, optional screenshots, one poster and a provenance manifest."""
     plan = video.read_plan(manifest)
     project, slug = _metadata(plan)
-    sources, preserved = _originals(plan, manifest.parent)
+    sources, preserved, receipts = _originals(plan, manifest.parent)
     screenshot_plan = plan.get("screenshots", [])
     if not isinstance(screenshot_plan, list) or len(screenshot_plan) > 12:
         raise ValueError("Select up to 12 screenshots")
@@ -173,7 +174,11 @@ def produce(manifest: Path, destination: Path) -> dict:
             else:
                 raise ValueError("Each screenshot chooses native_png or output_ms")
 
-        if any(_hash(path) != digest for path, digest in preserved.items()):
+        if (any(_hash(path) != digest for path, digest in preserved.items())
+                or any(
+                    video.read_plan_with_digest(path)[1] != digest
+                    for path, digest in receipts.items()
+                )):
             raise ValueError("An original or timing sidecar changed during composition")
         summary = {"schema": "kodi-toolkit-media-v1", **project, "recordings": sources,
                    "title": plan.get("title"), "closing": plan.get("closing"),
