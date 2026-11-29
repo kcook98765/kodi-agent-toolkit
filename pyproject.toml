@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kodi-agent-toolkit"
-version = "0.1.0b1"
+version = "0.1.0b2"
 description = "Portable skills and evidence-based Kodi addon validation"
 readme = "README.md"
 requires-python = ">=3.10"

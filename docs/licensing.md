@@ -24,7 +24,7 @@ The following versions/licenses match the lock and installed distribution metada
 | Distribution | Pinned version | License |
 |---|---|---|
 | [ast_serialize](https://github.com/mypyc/ast_serialize) | 0.13.0 | MIT |
-| [certifi](https://github.com/certifi/python-certifi) | 2026.7.22 | MPL-2.0 |
+| [certifi](https://github.com/certifi/python-certifi) | 2026.10.19 | MPL-2.0 |
 | [charset-normalizer](https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md) | 3.5.2 | MIT |
 | [colorama](https://github.com/tartley/colorama) | 0.4.6 | BSD-3-Clause |
 | [elementpath](https://github.com/sissaschool/elementpath) | 5.1.4 | MIT |
@@ -37,11 +37,11 @@ The following versions/licenses match the lock and installed distribution metada
 | [mypy_extensions](https://github.com/python/mypy_extensions) | 1.1.0 | MIT |
 | [packaging](https://github.com/pypa/packaging) | 26.3 | Apache-2.0 OR BSD-2-Clause |
 | [pathspec](https://python-path-specification.readthedocs.io/en/latest/changes.html) | 1.1.1 | MPL-2.0 |
-| [pillow](https://python-pillow.github.io) | 12.3.0 | MIT-CMU |
+| [pillow](https://python-pillow.github.io) | 13.0.0 | MIT-CMU |
 | [polib](https://github.com/izimobil/polib/) | 1.2.0 | MIT |
 | [radon](https://radon.readthedocs.org/) | 6.0.1 | MIT |
 | [requests](https://github.com/psf/requests) | 2.34.2 | Apache-2.0 |
-| [setuptools](https://github.com/pypa/setuptools) | 84.0.0 | MIT |
+| [setuptools](https://github.com/pypa/setuptools) | 84.1.0 | MIT |
 | [six](https://github.com/benjaminp/six) | 1.17.0 | MIT |
 | [typing_extensions](https://github.com/python/typing_extensions/issues) | 4.16.0 | PSF-2.0 |
 | [urllib3](https://github.com/urllib3/urllib3/blob/main/CHANGES.rst) | 2.8.0 | MIT |
