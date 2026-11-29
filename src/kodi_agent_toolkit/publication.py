@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import io
 import json
 import re
@@ -14,10 +15,10 @@ from xml.etree import ElementTree
 
 from . import video
 
-GITHUB = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 COMMIT = r"[a-f0-9]{40}"
 SAFE_PATH = r"[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)*"
 IMAGE_KINDS = {"native_screenshot", "video_frame", "poster"}
+GITHUB = re.compile(rf"[A-Za-z0-9-]+/{SAFE_PATH}")
 YOUTUBE_URL = re.compile(r"https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}")
 SCREENSHOT_URL = re.compile(
     rf"https://raw\.githubusercontent\.com/{GITHUB.pattern}/{COMMIT}/"
@@ -222,7 +223,7 @@ def mock_youtube(package: Path, approval_path: Path, receipt: Path) -> dict:
 
 def _escaped(value: object, size: int = 500) -> str:
     text = _text(value, size)
-    return text.replace("&", "&amp;").replace("[", "&#91;").replace("]", "&#93;")
+    return html.escape(text, quote=False).replace("[", "&#91;").replace("]", "&#93;")
 
 
 def _link(label: str, value: object, pattern: str | re.Pattern, *, draft: bool) -> str:
@@ -235,7 +236,7 @@ def _link(label: str, value: object, pattern: str | re.Pattern, *, draft: bool) 
 def forum(addon_xml: Path, plan_path: Path, destination: Path, *, draft: bool) -> dict:
     with addon_xml.open("rb") as stream:
         raw = stream.read(128 * 1024 + 1)
-    if len(raw) > 128 * 1024 or re.search(rb"<!\s*(?:DOCTYPE|ENTITY)", raw, re.I):
+    if len(raw) > 128 * 1024 or re.search(rb"<!\s*(?:DOCTYPE|ENTITY)", raw.replace(b"\x00", b""), re.I):
         raise ValueError("Expected a reviewed add-on manifest without entity declarations")
     addon = ElementTree.fromstring(raw)
     plan = video.read_plan(plan_path)
