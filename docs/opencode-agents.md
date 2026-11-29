@@ -1,6 +1,18 @@
-# OpenCode agents for Kodi Lab managed-v2
+# OpenCode roles for standalone and managed Kodi development
 
-The presets target OpenCode 1.19.3 and the [managed-v2 MCP contract](../.agents/skills/kodi-mcp-testing/references/current-contract.md). They inherit the user's model. Copy the five [skill directories](skills.md) into the project’s supported skill path, and build an explicit private config using the relevant preset. Copy only the connections the project needs. Keep the bearer tokens and real endpoints private.
+Start with `kodi-develop` for local source and validation. Install OpenCode
+and configure your model/provider. Copy the needed [skills and references](skills.md)
+into the project's supported skill path. Add the `kodi-develop` entry from
+[agents.json](../examples/opencode/agents.json) to private project
+configuration and select that role. Install the matching
+[static tools and index cache](installation.md) when the agent will execute
+checks. This role uses the CLI directly. The
+[standalone fixture preset](../examples/opencode/standalone.json) is for the
+optional evaluation adapters. Other agents can use the portable skills and
+CLI through their own configuration.
+
+The presets were exercised with OpenCode 1.19.3. Check your client's
+configuration format, effective permissions and available model before use.
 
 | Agent | Use | Connection |
 | --- | --- | --- |
@@ -10,9 +22,31 @@ The presets target OpenCode 1.19.3 and the [managed-v2 MCP contract](../.agents/
 | `kodi-support` | External structured diagnostics and logs | `kodi_lab`, narrowly scoped inspection credential |
 | `kodi-external-develop` | Registered external development with per-target grants | `kodi_lab_external_dev`, authorized development credential |
 
-The [base role preset](../examples/opencode/agents.json), [opt-in managed preset](../examples/opencode/trusted-managed-lab.json) and [disabled connection template](../examples/opencode/connections.example.json) are ordinary OpenCode configuration objects. Select only the intended role in the private config. Preserve working model and provider settings. Use a fresh project and session when qualifying changes. For a disposable client, place its config, cache, state and session data in private XDG directories and use the existing provider settings without copying a production session database.
+## Connect to managed Kodi Lab
 
-Verify `opencode debug skill --pure`, `opencode debug agent AGENT --pure` and `opencode mcp list --pure` there. CLI checks should show only the expected skills, permissions and enabled connections. Treat output from `debug config` as private because it can reveal expanded secrets. The tool names prefixed by `kodi_lab_dev_` belong to the managed connection. Target-based external tool names use a different prefix. An allowed client action must still pass server-side authorization.
+1. Have the Lab administrator acquire one reviewed runtime and grant a private
+   client **Trusted Managed Lab**. Keep its bearer token private. The role can
+   prepare a working profile through MCP after acquiring ownership.
+2. Add the role from [trusted-managed-lab.json](../examples/opencode/trusted-managed-lab.json)
+   and the `kodi_lab_dev` entry from
+   [connections.example.json](../examples/opencode/connections.example.json)
+   to your project config. Enable that entry. Set `KODI_LAB_MANAGED_URL` to the
+   full configured endpoint, usually `http://127.0.0.1:18100/mcp`, and supply
+   `KODI_LAB_MANAGED_TOKEN` through private configuration. The example uses
+   the 1.19.3 remote MCP configuration with a bearer header.
+3. Run `opencode debug skill --pure`, `opencode debug agent kodi-managed-lab --pure`
+   and `opencode mcp list --pure` in the project. Verify authenticated
+   `tools/list` on the selected connection. Run the intended role and give
+   it a normal prompt naming the add-on and generation.
+
+Copy only the roles and connections you intend to use. Use separate
+connections for external inspection and external development. Treat
+expanded debug configuration as private. Managed tool permissions use
+the `kodi_lab_dev_` prefix. Client permission and server authorization
+both apply. Keep actual model/provider settings and private project tokens
+outside version control. For disposable qualification use separate project,
+config and session directories.
+[Installed managed-v2 contract](../.agents/skills/kodi-mcp-testing/references/current-contract.md)
 
 OpenCode shell policy remains operator-controlled. Use a bounded local packaging or validation command for the known project, and use authenticated MCP for native operations. Active global tool rules may merge into a project overlay. Verify the effective profile and connection before live use. Git, credentials, publication, external navigation and profile replacement require their own task authority.
 

@@ -245,6 +245,12 @@ def srt_time(ms: int) -> str:
 
 
 def read_plan(manifest: Path) -> dict:
+    return read_plan_with_digest(manifest)[0]
+
+
+def read_plan_with_digest(manifest: Path) -> tuple[dict, str]:
+    if not manifest.is_file():
+        raise ValueError("Select a regular local composition plan or receipt")
     with manifest.open("rb") as file:
         raw = file.read(64 * 1024 + 1)
     if len(raw) > 64 * 1024:
@@ -252,7 +258,7 @@ def read_plan(manifest: Path) -> dict:
     plan = json.loads(raw)
     if not isinstance(plan, dict):
         raise ValueError("Use a JSON object for the composition plan")
-    return plan
+    return plan, hashlib.sha256(raw).hexdigest()
 
 
 def _cards(plan: dict) -> dict:
@@ -310,7 +316,7 @@ def compose_plan(plan: dict, root: Path, destination: Path, *, captions: bool) -
         source = (root / segment["video"]).resolve(strict=True)
         info = verify(source)
         if info["fps"] not in COMPOSITION_RATES:
-            raise ValueError("Use a managed recording at 2, 5, 10, 15 or 30 FPS")
+            raise ValueError("Use a silent MP4 at 2, 5, 10, 15 or 30 FPS")
         rate = int(info["fps"].split("/")[0])
         duration = round(info["duration"] * 1000)
         sources.append((segment, source, info, _trim(segment, duration, rate), duration, rate))

@@ -1,6 +1,9 @@
 # Optional publication tools
 
-Start with a private, visually reviewed output from `kodi-toolkit video produce`.
+Start with a private, visually reviewed [Toolkit media package](media.md).
+Its inputs can be your own local clips or verified Lab exports. Install
+the shared Pillow lock to prepare the image assets. Forum draft and final
+text can use release metadata and reviewed URLs directly.
 Select derivatives and check for private information, attribution, and rights.
 Keep source recordings, sidecars, and unselected media private. A private LAN
 review link and a prepared package each have their own purpose. External
@@ -140,9 +143,10 @@ Verify the intended source revision and platform-specific release asset against
 the current release or approved development identity. Read the version from
 that revision's add-on manifest. Supply `addon`, `version`, `repository`,
 `release_status`, `release_url`, `installation_url`, `changes`,
-`kodi_versions`, `limitations`, `kodi_lab_credit`, and a `media` array
+`kodi_versions`, `limitations`, and a `media` array
 of rows with `kind` (screenshot or youtube), `label`, `url`, and
-`approved`. If screenshots are hosted separately, set
+`approved`. Set optional `kodi_lab_credit` to true when you want to credit
+Lab for native evidence. If screenshots are hosted separately, set
 `screenshot_repository` to the approved GitHub media repository. Add
 `required_media` with any required kinds so a missing media row is detected.
 

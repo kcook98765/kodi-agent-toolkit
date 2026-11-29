@@ -156,6 +156,9 @@ class VideoTests(unittest.TestCase):
         }))
         output = self.root / "package"
         result = produce(plan, output)
+        self.assertEqual(result["recordings"][0]["recording"], expected["recording"])
+        self.assertEqual(result["recordings"][0]["started_at"], expected["started_at"])
+        self.assertEqual(result["recordings"][0]["receipt_sha256"], sha256(receipt.read_bytes()).hexdigest())
         self.assertEqual(result["recordings"][0]["output_ms"], 1000)
         self.assertEqual(result["recordings"][0]["duration_ms"], 2000)
         self.assertEqual([row["kind"] for row in result["assets"]], ["video", "poster", "video_frame"])
@@ -170,6 +173,41 @@ class VideoTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checksum"):
             produce(plan, refused)
         self.assertFalse(refused.exists())
+
+        local_plan = json.loads(plan.read_text())
+        local_plan["segments"][0]["receipt"] = None
+        plan.write_text(json.dumps(local_plan))
+        with self.assertRaisesRegex(ValueError, "finalized receipt path"):
+            produce(plan, refused)
+        self.assertFalse(refused.exists())
+
+        del local_plan["segments"][0]["receipt"]
+        plan.write_text(json.dumps(local_plan))
+        local = produce(plan, self.root / "local-package")
+        source = local["recordings"][0]
+        self.assertEqual(source["sha256"], digest)
+        self.assertEqual(source["native"]["fps"], "5/1")
+        self.assertEqual(source["comments_sha256"], sha256(sidecar.read_bytes()).hexdigest())
+        self.assertTrue({"recording", "started_at", "receipt_sha256"}.isdisjoint(source))
+        self.assertEqual([row["kind"] for row in local["assets"]], ["video", "poster", "video_frame"])
+
+        try:
+            from PIL import Image  # noqa: F401
+        except ImportError:
+            return
+        from kodi_agent_toolkit.publication import prepare
+
+        publication_plan = self.root / "publication-plan.json"
+        publication_plan.write_text(json.dumps({
+            "repository": "owner/skin.fixture", "base_revision": "1" * 40,
+            "directory": "docs/media", "images": [
+                {"file": local["assets"][2]["file"], "description": "Local video frame"}
+            ],
+        }))
+        package = prepare(
+            "github", Path(local["manifest"]), publication_plan, self.root / "publish"
+        )
+        self.assertEqual(package["files"][0]["destination"], "docs/media/" + local["assets"][2]["file"])
 
     @staticmethod
     def read_band(path: Path, seconds: str) -> bytes:
@@ -197,6 +235,17 @@ class VideoTests(unittest.TestCase):
         if len(data) != 640 * 80:
             raise ValueError("Caption sample differs from the expected band")
         return data
+
+    def test_plan_digest_is_for_the_bounded_parsed_bytes(self) -> None:
+        path = self.root / "receipt.json"
+        raw = b'{  "state": "ready" }\n'
+        path.write_bytes(raw)
+        self.assertEqual(video.read_plan_with_digest(path), ({"state": "ready"}, sha256(raw).hexdigest()))
+        path.write_bytes(raw + b" " * (64 * 1024))
+        with self.assertRaisesRegex(ValueError, "size limit"):
+            video.read_plan_with_digest(path)
+        with self.assertRaisesRegex(ValueError, "regular local"):
+            video.read_plan_with_digest(self.root)
 
     def test_download_refuses_untrusted_origin_and_id(self) -> None:
         with self.assertRaisesRegex(ValueError, "finalized recording ID"):

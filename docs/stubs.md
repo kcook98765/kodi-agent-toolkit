@@ -35,7 +35,7 @@ Use `kodi-toolkit stub-lanes` to inspect **this interpreter's** installed Kodist
    ```
 
    On Windows use `.local/matrix/Scripts/python.exe`. Refer to the
-   [quick start](../README.md#quick-start) for Nexus, [Omega setup](#isolated-omega-option),
+   [quick start](installation.md#linux) for Nexus, [Omega setup](#isolated-omega-option),
    [Matrix setup](matrix-stubs.md), or [Piers setup](piers-stubs.md). If the
    interpreter, required package or cache is unavailable, report incomplete
    validation and the needed setup instead of substituting another lane.

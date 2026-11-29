@@ -9,7 +9,7 @@ opencode debug agent kodi-managed-lab --pure
 opencode mcp list --pure
 ```
 
-Check authenticated `tools/list` against the allowlist. Use an actual model session to discover the selected generation, acquire ownership, and start the prepared profile. Validate the add-on and admit the exact ZIP with the supported binary helper. Install it through Kodi and verify the resolved dependency and fresh execution. Include a direct source edit and deploy, one higher version, one changed-content same-version replacement, and snapshot Save and Load. Verify fresh native execution after Load. If acceptance calls for a separate snapshot/Reset/Load run, record explicit authority for replacing the disposable profile.
+Check authenticated `tools/list` against the allowlist. Use an actual model session to discover the selected generation, acquire ownership, prepare the working profile if it is new, and start Kodi. A warm edit can reuse an already prepared profile. Validate the add-on and admit the exact ZIP with the supported binary helper. Install it through Kodi and verify the resolved dependency and fresh execution. Include a direct source edit and deploy, one higher version, one changed-content same-version replacement, and snapshot Save and Load. Verify fresh native execution after Load. If acceptance calls for a separate snapshot/Reset/Load run, record explicit authority for replacing the disposable profile.
 
 Ask for targeted logs, UI, native version/Bridge and a screenshot as needed. Export from the exact tool-call attachment when the client preserves it. [Screenshot artwork requirements](screenshots.md)
 
