@@ -58,3 +58,45 @@ Stop capture before displaying credentials, private configuration, personal medi
 - "Load `kodi-development-recording` while fixing [defect] in [disposable add-on]. Reproduce it, make a focused correction and verify it on managed Kodi. Add timestamped captions at meaningful milestones, keep originals and return a private captioned MP4."
 
 If recording tools are absent, confirm the Lab release and assigned role. If retrieval returns an authorization error, confirm the issuing credential and its current permission. If finalization fails after a stop or quota error, confirm the runtime and source status before starting a new segment. For caption errors, check that offsets increase, fit the original duration and contain short plain text.
+
+## Private media packages
+
+Use `kodi-toolkit video produce PLAN.json NEW_DIRECTORY` to create a private MP4,
+poster, selected screenshots and a checksummed media manifest. Use the original
+MP4s and save their finalized Kodi Lab status JSON as receipts. Paths in the
+plan are relative to the plan location unless absolute.
+
+```json
+{
+  "addon": "skin.example",
+  "addon_version": "1.2.0",
+  "kodi_version": "21.3",
+  "recording_date": "2026-11-28",
+  "title": {"text": "Browse and discover", "duration_ms": 2000},
+  "closing": {"text": "End of demonstration", "duration_ms": 2000},
+  "captions": true,
+  "caption_style": "standard",
+  "segments": [
+    {"video": "original.mp4", "receipt": "finalized.json", "comments": "notes.jsonl",
+     "start_ms": 1000, "end_ms": 6000}
+  ],
+  "screenshots": [{"native_png": "native.png"}, {"output_ms": 4500}],
+  "poster_ms": 4500
+}
+```
+
+Supply `source_revision` as a full commit only when the deployed source identity
+was verified. Use `standard` or `large` caption style and explicitly author all
+section text. Segment offsets refer to the original recording. Screenshot and
+poster offsets refer to the completed composition, including the opening card.
+Keep trim points on source-frame boundaries for precise transitions. Mixed-size
+segments are centered with padding and keep their native pixels. Choose meaningful,
+readable frames for screenshots and the poster. Verify that selected native PNGs
+contain only material approved for review.
+
+The media manifest records original recording IDs, start anchors, checksums,
+trim ranges, output offsets and derived checksums. Keep it and original sidecars
+private. When sharing selected review copies, use a short reviewed description
+or a separately reviewed extract of the manifest. The packaged output uses
+FFmpeg with libx264 and PNG support. Cards and captions use drawtext, subtitles
+and DejaVu Sans. Native PNG selection uses the Toolkit's locked Pillow dependency.

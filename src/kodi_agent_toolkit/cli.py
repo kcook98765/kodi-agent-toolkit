@@ -50,6 +50,9 @@ def main() -> int:
     render.add_argument("manifest", type=Path)
     render.add_argument("destination", type=Path)
     render.add_argument("--captions", action="store_true")
+    produce = actions.add_parser("produce", help="Render a private media package")
+    produce.add_argument("manifest", type=Path, help="Local composition plan and original receipts")
+    produce.add_argument("destination", type=Path, help="New private output directory")
     discovery = sub.add_parser("discover")
     discovery.add_argument("directory", type=Path, nargs="?", default=Path("."))
     val = sub.add_parser("validate")
@@ -93,6 +96,9 @@ def main() -> int:
             elif args.action == "comment":
                 result = recordings.comment(args.sidecar, args.text, ms=args.at_ms,
                                             started_at=args.started_at)
+            elif args.action == "produce":
+                from .media_production import produce
+                result = produce(args.manifest, args.destination)
             else:
                 result = recordings.compose(args.manifest, args.destination,
                                             captions=args.captions)

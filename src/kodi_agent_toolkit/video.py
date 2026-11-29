@@ -23,6 +23,11 @@ MAX_DURATION = 7200
 MAX_CUES = 240
 MAX_CAPTION = 104
 CAPTION_BAND = 80
+CAPTION_STYLES = {
+    "standard": "FontName=DejaVu Sans,FontSize=16,MarginV=10,Outline=1,Shadow=0",
+    "large": "FontName=DejaVu Sans,FontSize=19,MarginV=5,Outline=1,Shadow=0",
+}
+COMPOSITION_RATES = {"2/1", "5/1", "10/1", "15/1", "30/1"}
 ID_PATTERN = re.compile(r"[0-9a-f]{32}")
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
@@ -238,116 +243,165 @@ def srt_time(ms: int) -> str:
     return f"{hours:02}:{minutes:02}:{seconds:02},{millis:03}"
 
 
-def compose(manifest: Path, destination: Path, *, captions: bool) -> dict:
+def read_plan(manifest: Path) -> dict:
     with manifest.open("rb") as file:
         raw = file.read(64 * 1024 + 1)
     if len(raw) > 64 * 1024:
         raise ValueError("Composition manifest exceeds its size limit")
-    segments = json.loads(raw)["segments"]
+    plan = json.loads(raw)
+    if not isinstance(plan, dict):
+        raise ValueError("Use a JSON object for the composition plan")
+    return plan
+
+
+def _cards(plan: dict) -> dict:
+    cards = {}
+    for key in ("title", "closing"):
+        if key not in plan:
+            continue
+        card = plan[key]
+        if not isinstance(card, dict) or set(card) != {"text", "duration_ms"}:
+            raise ValueError("Each card needs text and duration_ms")
+        text, ms = card["text"], card["duration_ms"]
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or len(text) > 90
+            or not text.isprintable()
+            or type(ms) is not int
+            or not 1000 <= ms <= 10000
+        ):
+            raise ValueError("Use short printable card text and a duration of 1–10 seconds")
+        cards[key] = card
+    return cards
+
+
+def _trim(segment: dict, duration: int, rate: int) -> tuple[int, int]:
+    start = segment.get("start_ms", 0)
+    end = segment.get("end_ms", duration)
+    if (
+        type(start) is not int
+        or type(end) is not int
+        or not 0 <= start < end <= duration
+        or (end - start) * rate < 1000
+    ):
+        raise ValueError("Trim offsets must leave at least one source frame")
+    return start, end
+
+
+def compose(manifest: Path, destination: Path, *, captions: bool) -> dict:
+    return compose_plan(read_plan(manifest), manifest.parent, destination, captions=captions)
+
+
+def compose_plan(plan: dict, root: Path, destination: Path, *, captions: bool) -> dict:
+    segments = plan.get("segments")
     if not isinstance(segments, list) or not 1 <= len(segments) <= MAX_SEGMENTS:
         raise ValueError("Supply an ordered list of up to 12 original recordings")
     if destination.suffix.lower() != ".mp4":
         raise ValueError("Choose a private MP4 destination")
+    cards = _cards(plan)
+    style = plan.get("caption_style", "standard")
+    if not isinstance(style, str) or style not in CAPTION_STYLES:
+        raise ValueError("Choose standard or large captions")
 
-    dimensions = set()
-    filters, subtitles, inputs, label = [], [], [], []
-    elapsed = 0
-    offset_map = []
-    frame_rate = 2
-    for index, segment in enumerate(segments):
-        video = manifest.parent / segment["video"]
-        original = verify(video)
-        if original["fps"] not in {"2/1", "5/1"}:
-            raise ValueError("Use original 2 or 5 FPS managed recordings")
-        frame_rate = max(frame_rate, int(original["fps"][0]))
-        dimensions.add((original["width"], original["height"]))
-        duration = round(original["duration"] * 1000)
-        if elapsed + duration > MAX_DURATION * 1000:
-            raise ValueError("Composition exceeds the two-hour limit")
-        offset_map.append(
-            {
-                "original": str(video.resolve()),
-                "output_ms": elapsed,
-                "duration_ms": duration,
-            }
-        )
-        if captions and segment.get("comments"):
-            cues = read_cues(manifest.parent / segment["comments"])
-            for n, cue in enumerate(cues):
-                end = cues[n + 1]["ms"] if n + 1 < len(cues) else duration
-                if not cue["ms"] < end <= duration:
-                    raise ValueError(
-                        "Commentary offset is outside its original recording"
-                    )
-                stamp = srt_time(cue["ms"]).split(",")[0]
-                caption = fill(f"[{stamp}] {cue['text']}", width=56)
-                subtitles.append(
-                    f"{len(subtitles) + 1}\n{srt_time(elapsed + cue['ms'])} --> "
-                    f"{srt_time(elapsed + end)}\n{caption}\n"
-                )
-        elapsed += duration
-        inputs += ["-protocol_whitelist", "file", "-i", str(video.resolve())]
-        filters.append(f"[{index}:v]setpts=PTS-STARTPTS[v{index}]")
-        label.append(f"[v{index}]")
-    if len(dimensions) != 1:
-        raise ValueError("All recording segments must have the same native dimensions")
-    filters.append(f"{''.join(label)}concat=n={len(segments)}:v=1:a=0,fps={frame_rate}")
-    if captions and not subtitles:
-        raise ValueError(
-            "Supply the explicitly authored commentary sidecar for a captioned video"
-        )
+    sources = []
+    for segment in segments:
+        source = (root / segment["video"]).resolve(strict=True)
+        info = verify(source)
+        if info["fps"] not in COMPOSITION_RATES:
+            raise ValueError("Use a managed recording at 2, 5, 10, 15 or 30 FPS")
+        rate = int(info["fps"].split("/")[0])
+        duration = round(info["duration"] * 1000)
+        sources.append((segment, source, info, _trim(segment, duration, rate), duration, rate))
+
+    width = max(item[2]["width"] for item in sources)
+    height = max(item[2]["height"] for item in sources)
+    if width % 2 or height % 2 or height > 1080:
+        raise ValueError("Use original recordings with even dimensions up to 1920×1080")
+    rate = max(item[5] for item in sources)
+    band = CAPTION_BAND if captions else 0
+    elapsed = cards.get("title", {}).get("duration_ms", 0)
+    filters, subtitles, inputs, labels, timeline = [], [], [], [], []
     with TemporaryDirectory() as work:
-        if captions:
-            Path(work, "comments.srt").write_text(
-                "\n".join(subtitles), encoding="utf-8"
+        workspace = Path(work)
+        if "title" in cards:
+            _append_card("title", cards["title"], workspace, width, height + band, rate, filters, labels)
+        for index, (segment, source, info, (start, end), duration, _) in enumerate(sources):
+            length = end - start
+            timeline.append(
+                {"original": str(source), "output_ms": elapsed, "duration_ms": length,
+                 "start_ms": start, "end_ms": end}
             )
-            filters[-1] += (
-                f",pad=iw:ih+{CAPTION_BAND}:0:0:color=0x121212,"
-                "subtitles=comments.srt:force_style='"
-                "FontName=DejaVu Sans,FontSize=16,MarginV=10,Outline=1,Shadow=0'"
-            )
-        with private_output(destination) as (file, temporary):
-            file.close()
-            subprocess.run(
-                [
-                    "ffmpeg",
-                    "-nostdin",
-                    "-loglevel",
-                    "error",
-                    "-y",
-                    *inputs,
-                    "-filter_complex_threads",
-                    "1",
-                    "-filter_complex",
-                    ";".join(filters),
-                    "-an",
-                    "-map_metadata",
-                    "-1",
-                    "-c:v",
-                    "libx264",
-                    "-threads",
-                    "2",
-                    "-preset",
-                    "veryfast",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-movflags",
-                    "+faststart",
-                    "-fs",
-                    str(512 * 1024**2),
-                    "-f",
-                    "mp4",
-                    str(temporary.resolve()),
-                ],
-                cwd=work,
-                check=True,
-                timeout=1200,
-            )
-            metadata = verify(temporary)
-            if not math.isclose(
-                metadata["duration"], elapsed / 1000, abs_tol=1 / frame_rate
-            ):
-                raise ValueError(
-                    "Derived duration differs from the original segment timeline"
+            if captions and segment.get("comments"):
+                _append_captions(
+                    subtitles, read_cues(root / segment["comments"]), start, end, duration, elapsed
                 )
-    return {"path": str(destination.resolve()), "timeline": offset_map, **metadata}
+            elapsed += length
+            inputs += ["-protocol_whitelist", "file", "-i", str(source)]
+            chain = f"[{index}:v]setpts=PTS-STARTPTS,fps={rate}"
+            if start or end != duration:
+                chain += f",trim=start={start / 1000:.3f}:end={end / 1000:.3f},setpts=PTS-STARTPTS"
+            chain += f",pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x121212"
+            if band:
+                chain += f",pad=iw:ih+{band}:0:0:color=0x121212"
+            filters.append(f"{chain},setsar=1[v{index}]")
+            labels.append(f"[v{index}]")
+        if "closing" in cards:
+            _append_card("closing", cards["closing"], workspace, width, height + band, rate, filters, labels)
+            elapsed += cards["closing"]["duration_ms"]
+        if elapsed > MAX_DURATION * 1000:
+            raise ValueError("Composition exceeds the two-hour limit")
+        filters.append(f"{''.join(labels)}concat=n={len(labels)}:v=1:a=0,fps={rate}")
+        if captions:
+            if not subtitles:
+                raise ValueError("Supply the explicitly authored commentary sidecar for a captioned video")
+            (workspace / "comments.srt").write_text("\n".join(subtitles), encoding="utf-8")
+            filters[-1] += f",subtitles=comments.srt:force_style='{CAPTION_STYLES[style]}'"
+        metadata = _render(destination, workspace, inputs, filters, elapsed, rate)
+    return {"path": str(destination.resolve()), "timeline": timeline, **metadata}
+
+
+def _append_card(key, card, workspace, width, height, rate, filters, labels):
+    (workspace / f"{key}.txt").write_text(fill(card["text"], width=30), encoding="utf-8")
+    filters.append(
+        f"color=c=0x16253a:s={width}x{height}:r={rate}:d={card['duration_ms'] / 1000:.3f},"
+        f"drawtext=font='DejaVu Sans':textfile={key}.txt:expansion=none:"
+        f"fontcolor=white:fontsize={max(16, width // 22)}:line_spacing=8:"
+        f"x=(w-tw)/2:y=(h-th)/2,setsar=1[{key}]"
+    )
+    labels.append(f"[{key}]")
+
+
+def _append_captions(subtitles, cues, start, end, duration, elapsed):
+    for n, cue in enumerate(cues):
+        following = cues[n + 1]["ms"] if n + 1 < len(cues) else duration
+        if not cue["ms"] < following <= duration:
+            raise ValueError("Commentary offset is outside its original recording")
+        visible_start, visible_end = max(cue["ms"], start), min(following, end)
+        if visible_start >= visible_end:
+            continue
+        stamp = srt_time(cue["ms"]).split(",")[0]
+        caption = fill(f"[{stamp}] {cue['text']}", width=56)
+        subtitles.append(
+            f"{len(subtitles) + 1}\n{srt_time(elapsed + visible_start - start)} --> "
+            f"{srt_time(elapsed + visible_end - start)}\n{caption}\n"
+        )
+
+
+def _render(destination, workspace, inputs, filters, elapsed, rate):
+    with private_output(destination) as (file, temporary):
+        file.close()
+        subprocess.run(
+            [
+                "ffmpeg", "-nostdin", "-loglevel", "error", "-y", *inputs,
+                "-filter_complex_threads", "1", "-filter_complex", ";".join(filters),
+                "-an", "-map_metadata", "-1", "-c:v", "libx264", "-threads", "2",
+                "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                "-fs", str(512 * 1024**2), "-f", "mp4", str(temporary.resolve()),
+            ],
+            cwd=workspace, check=True, timeout=1200,
+        )
+        metadata = verify(temporary)
+        if not math.isclose(metadata["duration"], elapsed / 1000, abs_tol=1 / rate):
+            raise ValueError("Derived duration differs from the requested timeline")
+    return metadata
