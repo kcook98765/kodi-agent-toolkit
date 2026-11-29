@@ -96,6 +96,7 @@ def _image(path: Path, item: dict) -> bytes:
 def _write(path: Path, data: bytes) -> None:
     with video.private_output(path) as (stream, _):
         stream.write(data)
+        stream.close()
 
 
 def _package(destination: Path, assets: dict[str, bytes], manifest: bytes) -> None:

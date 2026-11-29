@@ -30,8 +30,8 @@ class PublicationTests(unittest.TestCase):
         draft = self.root / "draft"
         result = forum(addon, self.write("plan", plan), draft, draft=True)
         self.assertEqual(result["unresolved"], 3)
-        self.assertIn("Demo &#91;b&#93;", draft.read_text())
-        self.assertIn("Save &#91;draft&#93;", draft.read_text())
+        self.assertIn("Demo &#91;b&#93;", draft.read_text(encoding="utf-8"))
+        self.assertIn("Save &#91;draft&#93;", draft.read_text(encoding="utf-8"))
         with self.assertRaises(ValueError):
             forum(addon, self.root / "plan", self.root / "final", draft=False)
         plan["release_url"] = "https://github.com/owner/skin.sample/releases/tag/v2.0"
@@ -47,7 +47,7 @@ class PublicationTests(unittest.TestCase):
         )
         result = forum(addon, self.write("plan", plan), self.root / "final", draft=False)
         self.assertEqual(result["unresolved"], 0)
-        self.assertIn("[video=youtube]", (self.root / "final").read_text())
+        self.assertIn("[video=youtube]", (self.root / "final").read_text(encoding="utf-8"))
 
     def test_github_package_binds_provenance_and_removes_png_metadata(self):
         try:
