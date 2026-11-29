@@ -1,7 +1,7 @@
 # Save screenshot artwork
 
-Use `kodi-toolkit screenshot-export` in the [locked Python environment](../README.md#quick-start).
-Pillow is already included in all four validation locks; no new package is needed.
+Use `kodi-toolkit screenshot-export` in the [locked Python environment](installation.md#linux).
+Install Pillow from the [shared Pillow lock](installation.md#optional-dependencies-and-platforms).
 Export writes currently require **Linux or WSL**. Other platforms fail before
 writing; native Windows users can run the helper from their WSL checkout.
 

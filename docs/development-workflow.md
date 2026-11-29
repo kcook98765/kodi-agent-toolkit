@@ -2,6 +2,16 @@
 
 Choose the target Kodi release and use its [static validation lane](stubs.md). Find the actual add-on root and inspect declared entries before changes. Use `kodi-toolkit discover`, then `kodi-toolkit validate ADDON --branch GENERATION --cache INDEX_DIR` under the matching interpreter. A checker branch does not select a different interpreter or stubs.
 
+## Optional managed native development
+
+The Lab administrator acquires one reviewed runtime, grants Trusted Managed
+Lab, and issues the client token. After connection, the agent acquires
+ownership, prepares the working profile if needed, starts Kodi and runs
+the authorized development task. Web Prepare or Start is available for
+manual operation. The host operator resolves missing dependency approvals.
+Explicit consent is required before enabling services.
+[Lab setup and responsibilities](https://github.com/kcook98765/kodi-lab/blob/main/docs/DEVELOPMENT-SETUP.md)
+
 For managed native work, use the [managed-v2 workflow](../.agents/skills/kodi-mcp-testing/references/managed-agent-workflow.md). Admit a ZIP, install through native Kodi, check the verified package and dependencies, then run and observe it. An ordinary source edit uses the private workspace and direct deploy. Keep matched static checks and fresh native observation with the change.
 
 For a local ZIP, use an operator-approved endpoint and private token file.

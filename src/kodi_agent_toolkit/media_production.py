@@ -76,28 +76,46 @@ def _metadata(plan: dict) -> tuple[dict, str]:
     return data, slug
 
 
+def _receipt_fields(path: Path, expected: str, original: dict) -> dict:
+    receipt_digest = _hash(path)
+    receipt = video.read_plan(path)
+    recording, started = receipt["recording"], receipt["started_at"]
+    if (
+        not isinstance(recording, str) or not video.ID_PATTERN.fullmatch(recording)
+        or not isinstance(started, str) or datetime.fromisoformat(started).utcoffset() is None
+        or receipt.get("sha256") != expected
+    ):
+        raise ValueError("Original recording does not match its finalized timing and checksum receipt")
+    if (
+        receipt.get("bytes") != original["bytes"]
+        or receipt.get("duration_seconds") != original["duration"]
+        or any(receipt.get(key) != original[key] for key in ("width", "height"))
+        or f"{receipt.get('fps')}/1" != original["fps"]
+    ):
+        raise ValueError("Original media metadata differs from its finalized receipt")
+    return {"recording": recording, "started_at": started,
+            "receipt_sha256": receipt_digest}
+
+
 def _originals(plan: dict, root: Path) -> tuple[list[dict], dict[Path, str]]:
     segments = plan.get("segments")
     if not isinstance(segments, list) or not 1 <= len(segments) <= video.MAX_SEGMENTS:
-        raise ValueError("Supply an ordered list of up to 12 verified originals")
+        raise ValueError("Supply an ordered list of up to 12 local videos")
     rows, preserved = [], {}
     for segment in segments:
         source = root / segment["video"]
-        receipt_path = root / segment["receipt"]
-        receipt = video.read_plan(receipt_path)
-        recording, expected, started = (receipt[key] for key in ("recording", "sha256", "started_at"))
-        if (not video.ID_PATTERN.fullmatch(recording) or not video.SHA256_PATTERN.fullmatch(expected)
-                or datetime.fromisoformat(started).utcoffset() is None or _hash(source) != expected):
-            raise ValueError("Original recording does not match its finalized timing and checksum receipt")
+        expected = _hash(source)
         original = video.verify(source)
-        if (receipt.get("bytes") != original["bytes"]
-                or receipt.get("duration_seconds") != original["duration"]
-                or any(receipt.get(key) != original[key] for key in ("width", "height"))
-                or f"{receipt.get('fps')}/1" != original["fps"]):
-            raise ValueError("Original media metadata differs from its finalized receipt")
-        preserved.update({source: expected, receipt_path: _hash(receipt_path)})
-        row = {"recording": recording, "sha256": expected, "started_at": started,
-               "receipt_sha256": preserved[receipt_path], "native": original}
+        preserved[source] = expected
+        row = {"sha256": expected, "native": original}
+        if "receipt" in segment:
+            receipt = segment["receipt"]
+            if not isinstance(receipt, str) or not receipt:
+                raise ValueError("Supply the finalized receipt path or omit receipt for local media")
+            receipt_path = root / receipt
+            fields = _receipt_fields(receipt_path, expected, original)
+            preserved[receipt_path] = fields["receipt_sha256"]
+            row.update(fields)
         if segment.get("comments"):
             sidecar = root / segment["comments"]
             preserved[sidecar] = _hash(sidecar)

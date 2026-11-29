@@ -1,5 +1,9 @@
 # Installing portable skills
 
+Read the source-development skills directly or copy them into an agent
+project. Reading and loading the skills uses no Toolkit Python tools.
+Install the CLI when you want to execute validation or source analysis.
+
 Choose a project-local location supported by your agent and copy each chosen skill directory with its references. The portable format is one `SKILL.md` with name/description frontmatter plus optional supporting files. OpenCode supports `.agents/skills/NAME/SKILL.md`; other compatible agents may use a different location.
 
 From the toolkit root, with an existing add-on project directory:

@@ -310,7 +310,7 @@ def compose_plan(plan: dict, root: Path, destination: Path, *, captions: bool) -
         source = (root / segment["video"]).resolve(strict=True)
         info = verify(source)
         if info["fps"] not in COMPOSITION_RATES:
-            raise ValueError("Use a managed recording at 2, 5, 10, 15 or 30 FPS")
+            raise ValueError("Use a silent MP4 at 2, 5, 10, 15 or 30 FPS")
         rate = int(info["fps"].split("/")[0])
         duration = round(info["duration"] * 1000)
         sources.append((segment, source, info, _trim(segment, duration, rate), duration, rate))

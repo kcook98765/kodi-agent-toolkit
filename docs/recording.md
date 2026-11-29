@@ -1,6 +1,7 @@
 # Managed Kodi video recording
 
-Use the Toolkit with a Kodi Lab application release that advertises the managed recording tools. FFmpeg and ffprobe must be on the Toolkit host's PATH. Caption composition also needs FFmpeg's subtitles filter and a readable sans-serif font such as DejaVu Sans. The managed Linux broker supplies its own encoder and uses the approved runtime's existing display. Check the Lab release notes for the exact qualified runtime versions and Windows/WSL2 status.
+For standalone media composition, start with [local media](media.md).
+For native capture, use the Toolkit with a Kodi Lab application release that advertises the managed recording tools. FFmpeg and ffprobe must be on the Toolkit host's PATH. Caption composition also needs FFmpeg's subtitles filter and a readable sans-serif font such as DejaVu Sans. The managed Linux broker supplies its own encoder and uses the approved runtime's existing display. Check the Lab release notes for the exact qualified runtime versions and Windows/WSL2 status.
 
 The Trusted Managed Lab credential that starts a recording must also inspect, stop, retrieve or delete it. Direct Toolkit download accepts the authorized HTTPS MCP endpoint or a loopback HTTP MCP endpoint. Point it at an existing private bearer-token file. No administrator Web session is needed.
 
@@ -48,7 +49,7 @@ Keep a private manifest with original paths, ordered recording IDs, start times 
 kodi-toolkit video compose session.json development.mp4 --captions
 ```
 
-The caption band sits below the Kodi pixels. The output receipt maps original segments to their positions in the derived MP4. Omitting `--captions` produces a Kodi-only composition. Capture duration, wall-clock gaps and incarnation changes remain in the original metadata and manifest. Composition joins the videos in manifest order. It omits the time between segments. It supports up to twelve originals of matching dimensions and a two-hour total.
+The caption band sits below the Kodi pixels. The output receipt maps original segments to their positions in the derived MP4. Omitting `--captions` produces a Kodi-only composition. Capture duration, wall-clock gaps and incarnation changes remain in the original metadata and manifest. Composition joins the videos in manifest order. It omits the time between segments. It supports up to twelve originals and a two-hour total. Mixed-size segments keep their native pixels with padding.
 
 Stop capture before displaying credentials, private configuration, personal media details or other sensitive information. Retain the original recordings separately. Review everything locally before the owner decides whether to share. Supply commentary deliberately. The utilities have no access to agent transcripts or publication accounts.
 
@@ -62,9 +63,13 @@ If recording tools are absent, confirm the Lab release and assigned role. If ret
 ## Private media packages
 
 Use `kodi-toolkit video produce PLAN.json NEW_DIRECTORY` to create a private MP4,
-poster, selected screenshots and a checksummed media manifest. Use the original
-MP4s and save their finalized Kodi Lab status JSON as receipts. Paths in the
-plan are relative to the plan location unless absolute.
+poster, selected screenshots and a checksummed media manifest. For Lab
+exports, keep the original MP4s and supply their finalized status JSON in
+`receipt` for each exported segment. The command checks the receipt's hash,
+timing and stream metadata. For your own local clips use a segment with
+`video` and omit `receipt`. The command records the probed metadata and
+original hash. Paths in the plan are relative to the plan location unless
+absolute.
 
 ```json
 {
@@ -94,9 +99,10 @@ segments are centered with padding and keep their native pixels. Choose meaningf
 readable frames for screenshots and the poster. Verify that selected native PNGs
 contain only material approved for review.
 
-The media manifest records original recording IDs, start anchors, checksums,
-trim ranges, output offsets and derived checksums. Keep it and original sidecars
+The media manifest records recording IDs and start anchors for verified Lab
+exports. It records all original and derived checksums,
+trim ranges and output offsets. Keep it and original sidecars
 private. When sharing selected review copies, use a short reviewed description
 or a separately reviewed extract of the manifest. The packaged output uses
 FFmpeg with libx264 and PNG support. Cards and captions use drawtext, subtitles
-and DejaVu Sans. Native PNG selection uses the Toolkit's locked Pillow dependency.
+and DejaVu Sans. Native PNG selection uses the Toolkit's [shared Pillow lock](installation.md#optional-dependencies-and-platforms).
