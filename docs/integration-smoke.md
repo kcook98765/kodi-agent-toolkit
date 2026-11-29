@@ -9,11 +9,11 @@ opencode debug agent kodi-managed-lab --pure
 opencode mcp list --pure
 ```
 
-Check authenticated `tools/list` against the allowlist. Use an actual model session to discover the selected generation, acquire ownership, and start the prepared profile. Validate the add-on and admit the exact ZIP with the supported binary helper. Install it through Kodi and verify the resolved dependency and fresh execution. Include a direct source edit and deploy, one higher version, one changed-content same-version replacement, and snapshot Save and Load. Verify fresh native execution after Load. Include Reset only when it has its own acceptance requirement and the task explicitly authorizes it.
+Check authenticated `tools/list` against the allowlist. Use an actual model session to discover the selected generation, acquire ownership, and start the prepared profile. Validate the add-on and admit the exact ZIP with the supported binary helper. Install it through Kodi and verify the resolved dependency and fresh execution. Include a direct source edit and deploy, one higher version, one changed-content same-version replacement, and snapshot Save and Load. Verify fresh native execution after Load. If acceptance calls for a separate snapshot/Reset/Load run, record explicit authority for replacing the disposable profile.
 
 Ask for targeted logs, UI, native version/Bridge and a screenshot as needed. Export from the exact tool-call attachment when the client preserves it. [Screenshot artwork requirements](screenshots.md)
 
-Record action counts and elapsed time per scenario. Count connection and packaging setup separately so that a warm edit can be compared on the same basis. Inspect actual server results and fresh native observations independently of the model's summary. Mark authorization refusals, unavailable steps and dispatch-only outcomes explicitly. A native operation left unconfirmed needs operator review. Stop and release only the owned disposable runtime at the end.
+Record MCP tool events, action counts and elapsed time per scenario. Count connection and packaging setup separately so that a warm edit can be compared on the same basis. Inspect actual server results and fresh native observations independently of the model's summary. Mark authorization refusals, unavailable steps and dispatch-only outcomes explicitly. A native operation left unconfirmed needs operator review. Stop and release only the owned disposable runtime at the end.
 
 ## Handoff to the qualification run owner
 

@@ -17,7 +17,7 @@ For an intentional full source refresh, admit the complete updated ZIP, then ope
 
 Check private snapshot capacity and reuse a matching snapshot before saving a stopped environment. See the managed skill's [snapshot checkpoint workflow](../.agents/skills/kodi-mcp-testing/references/managed-agent-workflow.md#snapshot-checkpoints) for naming and closeout. One shared working profile per version can be reset or restored explicitly. Stop the running version before starting a different prepared one. Keep add-on source outside the profile.
 
-Use [OpenCode roles](opencode-agents.md) and the [bounded integration smoke](integration-smoke.md) with a disposable lab. External development has its own credential, target and workflow.
+Use [OpenCode roles](opencode-agents.md) and the [bounded integration smoke](integration-smoke.md) with a disposable lab. See the [integration evidence](evaluation.md#2026-11-18-kodi-labopencode-integration-acceptance) for covered scenarios. External development has its own credential, target and workflow.
 
 For the optional [public repository release test](../.agents/skills/kodi-mcp-testing/references/managed-agent-workflow.md#optional-public-repository-release-test), use a separately approved disposable Omega site. The ordinary managed workflow uses the internal network and the operator-reviewed private dependency catalog.
 
