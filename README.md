@@ -4,13 +4,7 @@ Portable instructions for coding agents, plus Python tools that help Kodi add-on
 
 You can use the command-line tools without an AI agent or [Kodi Lab](https://github.com/kcook98765/kodi-lab). Standalone validation needs Python and public dependency downloads; it does not require a running Kodi instance, Docker, WSL2, or a model server.
 
-**Public beta scope:** static development and validation are supported in the tested Python 3.12 environments. AI contextual review, autonomous repair, smaller local-model workflows, Kodi Lab MCP integration, and runtime debugging are experimental. Autonomous add-on development is not consistently reliable. Runtime deployment and reproduction were **not validated end-to-end** in the historical beta evaluation. See [scope and limits](docs/public-beta.md).
-
-## Current integration acceptance (2026-11-18)
-
-A newer, separate [Kodi Lab/OpenCode campaign](https://github.com/kcook98765/kodi-lab/issues/384) verified integration in its tested Claw environment: OpenCode **1.19.3**, **509 actual MCP calls**, **38 scenarios**, **19 sessions**, and **44 of 46 tools meaningfully exercised**. Native Program iteration passed on Matrix **19.4**, Nexus **20.5**, Omega **21.3** and Piers **22.0 RC2**; disposable external security and Web/OpenCode authorization interaction were also tested. A later four-fix remediation verified **32 additional MCP calls**.
-
-The initial campaign remained **PARTIAL**; remediation PASS covers those four fixes. This is integration evidence, not independent qualification of every Toolkit agent, skill, model or autonomous repair workflow, universal native compatibility, or functional correctness of arbitrary add-ons. Historical beta failures above and below remain unchanged. See [evidence provenance and remaining limits](docs/evaluation.md#2026-11-18-kodi-labopencode-integration-acceptance).
+**Public beta scope:** use the Toolkit for static Kodi add-on development and validation under Python 3.12. For a current Kodi Lab site, use its installed authenticated tool contract with the Toolkit's managed workflow. Begin with [OpenCode setup](docs/opencode-agents.md), [a disposable smoke test](docs/integration-smoke.md), and [repository-first development](docs/development-workflow.md).
 
 ## Quick start
 
@@ -96,13 +90,15 @@ Use [OpenCode presets and setup](docs/opencode-agents.md) with the portable skil
 
 ## Optional Kodi Lab MCP
 
-Use the [managed-v2 development workflow](docs/development-workflow.md) for repository-first native install, direct workspace deployment, version switching and private snapshots. Check the [client smoke recipe](docs/integration-smoke.md) and the authenticated tool schemas against the installed server. The older integration campaigns above are historical evidence for their recorded versions.
+Use the [managed-v2 development workflow](docs/development-workflow.md) for repository-first native install, direct workspace deployment, version switching and private snapshots. Check the [client smoke recipe](docs/integration-smoke.md) and the authenticated tool schemas against the installed server. Exact tools and authorization depend on the installed Lab and calling credential.
 
 Use the [recording skills](docs/recording.md) with a recording-capable Lab to
 capture private add-on demonstrations or real development sessions with
 timestamped captions.
 
 ## Evidence, evaluation, and limitations
+
+The November 18 Claw/OpenCode campaign recorded 509 MCP calls across 38 scenarios and 19 sessions. Native Program iteration covered Matrix 19.4, Nexus 20.5, Omega 21.3 and Piers 22.0 RC2. The campaign was partial. A follow-up verified four corrections with another 32 MCP calls. The [historical evidence and limits](docs/evaluation.md#2026-11-18-kodi-labopencode-integration-acceptance) apply to the recorded versions, workloads and tool catalog. See [beta scope](docs/public-beta.md) for experimental AI review and autonomous repair.
 
 Reports distinguish deterministic errors, independently supported conditional issues, recommendations, and unverified claims. Source anchors do not prove general semantics; `report-build` needs trusted tool records, and source hashes detect staleness rather than forged input.
 
