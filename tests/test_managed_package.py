@@ -37,7 +37,7 @@ class AdmissionTests(unittest.TestCase):
                 )
                 if case.redirect:
                     self.send_response(302)
-                    self.send_header("Location", self.path)
+                    self.send_header("Location", "/mcp")
                     self.end_headers()
                     return
                 reply = {"code": "permission_denied"} if case.refuse else {"result": {
