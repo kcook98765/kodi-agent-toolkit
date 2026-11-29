@@ -49,6 +49,15 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(result["unresolved"], 0)
         self.assertIn("[video=youtube]", (self.root / "final").read_text(encoding="utf-8"))
 
+    def test_forum_refuses_entity_declarations_in_utf16(self):
+        addon = self.root / "addon.xml"
+        addon.write_bytes(
+            '<!DOCTYPE addon [<!ENTITY sample "example">]>'
+            '<addon id="skin.sample" name="&sample;" version="2.0"/>'.encode("utf-16")
+        )
+        with self.assertRaisesRegex(ValueError, "entity declarations"):
+            forum(addon, self.root / "unused", self.root / "draft", draft=True)
+
     def test_github_package_binds_provenance_and_removes_png_metadata(self):
         try:
             from PIL import Image, PngImagePlugin
