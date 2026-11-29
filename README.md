@@ -12,7 +12,7 @@ Start on your own computer and add native runtime integration when you need it.
 | **Portable agent skills** | Read the Markdown directly, or copy selected skill folders with their references into a compatible coding agent's skill path. Install Python validation tools only when you want to run the checks. [Use the skills](docs/skills.md) |
 | **OpenCode presets or another compatible agent** | Your choice of agent and its model/provider. The OpenCode `kodi-develop` role works on local source. Other compatible agents can use the skills and CLI. [Agent setup](docs/opencode-agents.md) |
 | **Managed Kodi Lab development** | A configured Lab with one acquired runtime, authorized MCP credentials and a compatible client. The Toolkit supplies optional skills, presets and ZIP transfer. [Managed workflow](docs/development-workflow.md) · [Integration smoke](docs/integration-smoke.md) |
-| **Media and publication** | Local media and Python. Video composition adds FFmpeg/ffprobe. Image processing and publication packages add Pillow. You can use your own media or verified Lab exports. [Local media](docs/media.md) · [Publication preparation](docs/publication.md) |
+| **Media and publication** | Local media and Python. Video composition adds FFmpeg/ffprobe. Image processing and publication packages add Pillow. Use your own screenshots or video, or verified Lab exports. [Screenshot-only example](docs/media.md#prepare-a-screenshot-only-package) · [Local video](docs/media.md#compose-a-local-video-package) · [Publication preparation](docs/publication.md) |
 
 ## Quick start on your own computer
 

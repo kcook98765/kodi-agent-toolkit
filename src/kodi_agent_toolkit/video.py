@@ -38,15 +38,14 @@ def private_output(destination: Path):
     """Publish a completed private file without replacing an existing path."""
     if destination.exists() or destination.is_symlink():
         raise ValueError("Choose an unused local output path")
-    with NamedTemporaryFile(dir=destination.parent, delete=False) as file:
-        temporary = Path(file.name)
-        try:
+    file = NamedTemporaryFile(dir=destination.parent, delete=False)
+    temporary = Path(file.name)
+    try:
+        with file:
             yield file, temporary
-            if not file.closed:
-                file.flush()
-            os.link(temporary, destination)
-        finally:
-            temporary.unlink(missing_ok=True)
+        os.link(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def download(

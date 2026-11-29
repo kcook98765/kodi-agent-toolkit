@@ -30,6 +30,11 @@ def main() -> int:
     image_source.add_argument("--opencode-export", type=Path, help="Private OpenCode 1.19.3 session export JSON")
     screenshot.add_argument("--call-id", help="Exact completed screenshot_capture or managed_screen call ID")
     screenshot.add_argument("--update-manifest", action="store_true", help="Explicitly add the screenshot declaration to existing metadata")
+    screenshot_package = sub.add_parser(
+        "screenshot-package", help="Prepare a private review package from local PNG/JPEG screenshots"
+    )
+    screenshot_package.add_argument("plan", type=Path)
+    screenshot_package.add_argument("destination", type=Path, help="New private output directory")
     video = sub.add_parser("video", help="Verify and compose local Kodi video, or retrieve a Lab recording")
     actions = video.add_subparsers(dest="action", required=True)
     download = actions.add_parser("download", help="Retrieve a finalized Kodi Lab recording")
@@ -107,6 +112,10 @@ def main() -> int:
         if args.command == "managed-package-import":
             from .managed_package import admit_package
             print(json.dumps(admit_package(args.package, args.url, args.token_file)))
+            return 0
+        if args.command == "screenshot-package":
+            from .media_production import produce_screenshots
+            print(json.dumps(produce_screenshots(args.plan, args.destination), indent=2))
             return 0
         if args.command == "screenshot-export":
             from .screenshots import export_screenshot
