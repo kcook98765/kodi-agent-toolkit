@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from kodi_agent_toolkit import video
+from kodi_agent_toolkit.media_production import produce
 
 
 class VideoTests(unittest.TestCase):
@@ -112,6 +113,63 @@ class VideoTests(unittest.TestCase):
             [sha256(path.read_bytes()).hexdigest() for path in originals],
             original_digests,
         )
+
+    @unittest.skipUnless(
+        shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg tools unavailable"
+    )
+    def test_private_media_package_binds_receipts_and_derivatives(self) -> None:
+        capabilities = subprocess.check_output(
+            ["ffmpeg", "-hide_banner", "-filters"], stderr=subprocess.STDOUT, timeout=15
+        )
+        encoders = subprocess.check_output(
+            ["ffmpeg", "-hide_banner", "-encoders"], stderr=subprocess.STDOUT, timeout=15
+        )
+        if any(name not in capabilities for name in (b" drawtext ", b" subtitles ")) or b" libx264 " not in encoders:
+            self.skipTest("FFmpeg card, caption or encoding support unavailable")
+        original = self.root / "original.mp4"
+        subprocess.run(
+            [
+                "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
+                "color=c=blue:s=640x360:r=5:d=4", "-c:v", "libx264", "-threads", "1",
+                "-pix_fmt", "yuv420p", str(original),
+            ],
+            check=True, timeout=15,
+        )
+        digest = sha256(original.read_bytes()).hexdigest()
+        receipt = self.root / "receipt.json"
+        expected = {
+            "recording": "a" * 32, "sha256": digest, "started_at": "2026-11-28T12:00:00+00:00",
+            "duration_seconds": 4, "width": 640, "height": 360, "fps": 5,
+            "bytes": original.stat().st_size,
+        }
+        receipt.write_text(json.dumps(expected))
+        sidecar = self.root / "captions.jsonl"
+        video.comment(sidecar, "A caption spans the retained range.", ms=500, started_at=None)
+        plan = self.root / "plan.json"
+        plan.write_text(json.dumps({
+            "addon": "skin.fixture", "addon_version": "1.0.0", "kodi_version": "21.3",
+            "recording_date": "2026-11-28", "title": {"text": "Fixture", "duration_ms": 1000},
+            "closing": {"text": "End", "duration_ms": 1000}, "captions": True,
+            "segments": [{"video": original.name, "receipt": receipt.name,
+                          "comments": sidecar.name, "start_ms": 1000, "end_ms": 3000}],
+            "poster_ms": 2000, "screenshots": [{"output_ms": 2000}],
+        }))
+        output = self.root / "package"
+        result = produce(plan, output)
+        self.assertEqual(result["recordings"][0]["output_ms"], 1000)
+        self.assertEqual(result["recordings"][0]["duration_ms"], 2000)
+        self.assertEqual([row["kind"] for row in result["assets"]], ["video", "poster", "video_frame"])
+        self.assertEqual(result["assets"][0]["duration_seconds"], 4.0)
+        for asset in result["assets"]:
+            self.assertEqual(sha256((output / asset["file"]).read_bytes()).hexdigest(), asset["sha256"])
+        self.assertEqual(sha256(original.read_bytes()).hexdigest(), digest)
+        self.assertEqual(json.loads(receipt.read_bytes()), expected)
+        self.assertEqual(video.read_cues(sidecar)[0]["ms"], 500)
+        receipt.write_text(json.dumps({**expected, "sha256": "b" * 64}))
+        refused = self.root / "refused"
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            produce(plan, refused)
+        self.assertFalse(refused.exists())
 
     @staticmethod
     def read_band(path: Path, seconds: str) -> bytes:
