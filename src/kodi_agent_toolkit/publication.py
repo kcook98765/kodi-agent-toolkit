@@ -38,6 +38,19 @@ def _hash_file(path: Path) -> str:
         return digest.hexdigest()
 
 
+def read_sealed(path: Path) -> tuple[dict, str]:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Expected a regular publication record")
+    with path.open("rb") as stream:
+        data = stream.read(64 * 1024 + 1)
+    if len(data) > 64 * 1024:
+        raise ValueError("Publication record exceeds 64 KiB")
+    value = json.loads(data)
+    if not isinstance(value, dict):
+        raise ValueError("Expected a publication object")
+    return value, _sha(data)
+
+
 def _json(data: dict) -> bytes:
     return (json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
 
@@ -71,6 +84,8 @@ def _asset(manifest: dict, root: Path, filename: object, kinds: set[str]) -> tup
 
 
 def _bytes(path: Path, item: dict, limit: int) -> bytes:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Expected a regular publication derivative")
     with path.open("rb") as stream:
         data = stream.read(limit + 1)
     if not data or len(data) > limit or len(data) != item["bytes"] or _sha(data) != item["sha256"]:
@@ -155,6 +170,11 @@ def prepare(kind: str, media_manifest: Path, plan_path: Path, destination: Path)
                 "description": _text(row["description"], 500),
             })
         result.update(repository=repo, base_revision=base, files=files)
+        if "base_branch" in plan or "workflow" in plan:
+            from .github_media import _branch
+
+            result.update(base_branch=_branch(plan["base_branch"]),
+                          workflow=_match(r"pull-request|direct-commit", plan["workflow"]))
     elif kind == "youtube":
         channel = _match(r"UC[A-Za-z0-9_-]{22}", plan["channel"])
         visibility = _match(r"private|unlisted|public", plan.get("visibility", "private"))
@@ -266,12 +286,20 @@ def forum(addon_xml: Path, plan_path: Path, destination: Path, *, draft: bool) -
     if limitations:
         lines.extend(["", "[b]Known limitations[/b]", "[list]",
                       *[f"[*]{_escaped(item)}" for item in limitations], "[/list]"])
+    screenshot_repo = _match(GITHUB, plan.get("screenshot_repository", repo))
     media = plan.get("media", [])
     if not isinstance(media, list) or len(media) > 12:
         raise ValueError("Expected a list of selected publication references")
+    required_media = plan.get("required_media", [])
+    if not isinstance(required_media, list) or any(
+        kind not in ("screenshot", "youtube") for kind in required_media
+    ):
+        raise ValueError("List required screenshot or YouTube references")
+    present = set()
     for item in media:
         kind = _match(r"screenshot|youtube", item["kind"])
         label = _escaped(item["label"], 120)
+        present.add(kind)
         url = item.get("url")
         if not url and draft:
             lines.extend(["", f"PLACEHOLDER — {kind} URL pending · {label}"])
@@ -279,11 +307,15 @@ def forum(addon_xml: Path, plan_path: Path, destination: Path, *, draft: bool) -
         if item.get("approved") is not True:
             raise ValueError("Include only explicitly approved publication references")
         validated = _match(SCREENSHOT_URL if kind == "screenshot" else YOUTUBE_URL, url)
-        if kind == "screenshot" and not urlsplit(validated).path.startswith(f"/{repo}/"):
+        if kind == "screenshot" and not urlsplit(validated).path.startswith(f"/{screenshot_repo}/"):
             raise ValueError("Screenshot reference must use the reviewed repository")
         tag = "img" if kind == "screenshot" else "video"
         qualifier = "" if kind == "screenshot" else "=youtube"
         lines.extend(["", label, f"[{tag}{qualifier}]{validated}[/{tag}]"])
+    for missing in sorted(set(required_media) - present):
+        if not draft:
+            raise ValueError("A required publication reference is missing")
+        lines.extend(["", f"PLACEHOLDER — required {missing} reference pending"])
     if plan.get("kodi_lab_credit") is True:
         lines.extend(["", "Demonstration captured with [url=https://github.com/kcook98765/kodi-lab]Kodi Lab[/url]."])
     if draft:
@@ -304,6 +336,10 @@ def main() -> None:
     mock = actions.add_parser("mock-youtube")
     for field in ("package", "approval", "receipt"):
         mock.add_argument(field, type=Path)
+    git = actions.add_parser("github-commit", help="Create the approved commit locally")
+    for field in ("package", "approval", "checkout", "receipt"):
+        git.add_argument(field, type=Path)
+    git.add_argument("--simulate", action="store_true")
     post = actions.add_parser("forum")
     post.add_argument("stage", choices=("draft", "final"))
     for field in ("addon_xml", "plan", "output"):
@@ -312,6 +348,10 @@ def main() -> None:
     try:
         if args.action == "forum":
             result = forum(args.addon_xml, args.plan, args.output, draft=args.stage == "draft")
+        elif args.action == "github-commit":
+            from .github_media import cli
+
+            result = cli(args)
         elif args.action == "mock-youtube":
             result = mock_youtube(args.package, args.approval, args.receipt)
         else:
