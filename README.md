@@ -98,7 +98,7 @@ timestamped captions.
 
 ## Evidence, evaluation, and limitations
 
-The November 18 Claw/OpenCode campaign recorded 509 MCP calls across 38 scenarios and 19 sessions. Native Program iteration covered Matrix 19.4, Nexus 20.5, Omega 21.3 and Piers 22.0 RC2. The campaign was partial. A follow-up verified four corrections with another 32 MCP calls. The [historical evidence and limits](docs/evaluation.md#2026-11-18-kodi-labopencode-integration-acceptance) apply to the recorded versions, workloads and tool catalog. See [beta scope](docs/public-beta.md) for experimental AI review and autonomous repair.
+The November 18 Claw/OpenCode campaign recorded 509 MCP calls across 38 scenarios and 19 sessions. Native Program iteration covered Matrix 19.4, Nexus 20.5, Omega 21.3 and Piers 22.0 RC2. The campaign was partial. A follow-up verified four corrections with another 32 MCP calls. The [historical evidence and limits](docs/evaluation.md#2026-11-18-kodi-labopencode-integration-acceptance) apply to the recorded versions, workloads and tool catalog. The initial beta recorded runtime deployment and reproduction as "not validated end-to-end." See [beta scope](docs/public-beta.md) for experimental AI review and autonomous repair.
 
 Reports distinguish deterministic errors, independently supported conditional issues, recommendations, and unverified claims. Source anchors do not prove general semantics; `report-build` needs trusted tool records, and source hashes detect staleness rather than forged input.
 
