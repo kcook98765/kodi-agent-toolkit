@@ -14,10 +14,11 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 from . import video
+from .media_production import LOCAL_SCREENSHOT, MAX_SCREENSHOT_BYTES, MAX_SCREENSHOT_SIZE, MEDIA_SCHEMA
 
 COMMIT = r"[a-f0-9]{40}"
 SAFE_PATH = r"[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)*"
-IMAGE_KINDS = {"native_screenshot", "video_frame", "poster"}
+IMAGE_KINDS = {LOCAL_SCREENSHOT, "native_screenshot", "video_frame", "poster"}
 GITHUB = re.compile(rf"[A-Za-z0-9-]+/{SAFE_PATH}")
 YOUTUBE_URL = re.compile(r"https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}")
 SCREENSHOT_URL = re.compile(
@@ -96,15 +97,19 @@ def _bytes(path: Path, item: dict, limit: int) -> bytes:
 def _image(path: Path, item: dict) -> bytes:
     from PIL import Image
 
-    data = _bytes(path, item, 16 * 1024**2)
+    data = _bytes(path, item, MAX_SCREENSHOT_BYTES)
     with Image.open(io.BytesIO(data), formats=["PNG", "JPEG"]) as image:
-        if image.width > 4096 or image.height > 2160 or image.n_frames != 1:
+        if (image.width > MAX_SCREENSHOT_SIZE[0] or image.height > MAX_SCREENSHOT_SIZE[1]
+                or image.n_frames != 1):
             raise ValueError("Use a single bounded screenshot or thumbnail")
         image.load()
         output = io.BytesIO()
-        image.convert("RGB").save(output, format="PNG")
+        mode = "RGBA" if item["kind"] == LOCAL_SCREENSHOT and image.has_transparency_data else "RGB"
+        derivative = image.convert(mode)
+        derivative.info.clear()
+        derivative.save(output, format="PNG")
         clean = output.getvalue()
-    if len(clean) > 16 * 1024**2:
+    if len(clean) > MAX_SCREENSHOT_BYTES:
         raise ValueError("Publication image exceeds 16 MiB after re-encoding")
     return clean
 
@@ -131,16 +136,13 @@ def _package(destination: Path, assets: dict[str, bytes], manifest: bytes) -> No
 
 
 def prepare(kind: str, media_manifest: Path, plan_path: Path, destination: Path) -> dict:
-    manifest_bytes = media_manifest.read_bytes()
-    if len(manifest_bytes) > 64 * 1024:
-        raise ValueError("Media manifest exceeds 64 KiB")
-    manifest = json.loads(manifest_bytes)
-    if manifest["schema"] != "kodi-toolkit-media-v1":
+    manifest, manifest_sha256 = read_sealed(media_manifest)
+    if manifest["schema"] != MEDIA_SCHEMA:
         raise ValueError("Produce and review a Toolkit media package first")
     plan = video.read_plan(plan_path)
     result = {
         "schema": f"kodi-toolkit-{kind}-publication-v1",
-        "media_manifest_sha256": _sha(manifest_bytes),
+        "media_manifest_sha256": manifest_sha256,
         "addon": manifest["addon"],
         "addon_version": manifest["addon_version"],
         "source_revision": manifest.get("source_revision"),
@@ -167,7 +169,7 @@ def prepare(kind: str, media_manifest: Path, plan_path: Path, destination: Path)
                 "bytes": len(outputs[name]),
                 "review_sha256": item["sha256"],
                 "kind": item["kind"],
-                "description": _text(row["description"], 500),
+                "description": _text(row.get("description", item.get("caption")), 500),
             })
         result.update(repository=repo, base_revision=base, files=files)
         if "base_branch" in plan or "workflow" in plan:
@@ -253,7 +255,27 @@ def _link(label: str, value: object, pattern: str | re.Pattern, *, draft: bool) 
     return f"[url={url}]{label}[/url]"
 
 
-def forum(addon_xml: Path, plan_path: Path, destination: Path, *, draft: bool) -> dict:
+def _screenshot_references(media_path: Path, addon: ElementTree.Element) -> list[dict]:
+    manifest, _ = read_sealed(media_path)
+    if (manifest.get("schema") != MEDIA_SCHEMA
+            or (manifest.get("addon"), manifest.get("addon_version")) != (
+                addon.get("id"), addon.get("version")
+            )):
+        raise ValueError("Screenshot package must match the add-on ID and version")
+    assets = manifest["assets"]
+    if not isinstance(assets, list) or not 1 <= len(assets) <= 12:
+        raise ValueError("Select a screenshot-only media package")
+    references = []
+    for asset in assets:
+        path, item = _asset(manifest, media_path.parent, asset["file"], {LOCAL_SCREENSHOT})
+        _bytes(path, item, MAX_SCREENSHOT_BYTES)
+        references.append({"kind": "screenshot", "label": item["caption"]})
+    return references
+
+
+def forum(
+    addon_xml: Path, plan_path: Path, destination: Path, *, draft: bool, media_path: Path | None = None
+) -> dict:
     with addon_xml.open("rb") as stream:
         raw = stream.read(128 * 1024 + 1)
     if len(raw) > 128 * 1024 or re.search(rb"<!\s*(?:DOCTYPE|ENTITY)", raw.replace(b"\x00", b""), re.I):
@@ -288,6 +310,10 @@ def forum(addon_xml: Path, plan_path: Path, destination: Path, *, draft: bool) -
                       *[f"[*]{_escaped(item)}" for item in limitations], "[/list]"])
     screenshot_repo = _match(GITHUB, plan.get("screenshot_repository", repo))
     media = plan.get("media", [])
+    if media_path is not None:
+        if not draft or media:
+            raise ValueError("Use --media for a draft without explicit media rows")
+        media = _screenshot_references(media_path, addon)
     if not isinstance(media, list) or len(media) > 12:
         raise ValueError("Expected a list of selected publication references")
     required_media = plan.get("required_media", [])
@@ -344,10 +370,14 @@ def main() -> None:
     post.add_argument("stage", choices=("draft", "final"))
     for field in ("addon_xml", "plan", "output"):
         post.add_argument(field, type=Path)
+    post.add_argument("--media", type=Path, help="Use a local screenshot manifest for draft captions")
     args = parser.parse_args()
     try:
         if args.action == "forum":
-            result = forum(args.addon_xml, args.plan, args.output, draft=args.stage == "draft")
+            result = forum(
+                args.addon_xml, args.plan, args.output, draft=args.stage == "draft",
+                media_path=args.media,
+            )
         elif args.action == "github-commit":
             from .github_media import cli
 

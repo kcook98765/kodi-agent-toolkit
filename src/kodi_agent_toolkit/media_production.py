@@ -12,6 +12,11 @@ from tempfile import TemporaryDirectory
 
 from . import video
 
+MEDIA_SCHEMA = "kodi-toolkit-media-v1"
+LOCAL_SCREENSHOT = "local_screenshot"
+MAX_SCREENSHOT_BYTES = 16 * 1024**2
+MAX_SCREENSHOT_SIZE = (4096, 2160)
+
 
 def _hash(path: Path) -> str:
     if not path.is_file():
@@ -56,26 +61,30 @@ def _copy_screenshot(source: Path, destination: Path) -> None:
         stream.write(data)
 
 
-def _metadata(plan: dict) -> tuple[dict, str]:
-    addon, version, kodi, day = (plan[key] for key in (
-        "addon", "addon_version", "kodi_version", "recording_date"
-    ))
-    if not all(isinstance(value, str) for value in (addon, version, kodi, day)):
-        raise ValueError("Add-on, versions and recording date must be strings")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,74}", addon):
+def _project_metadata(plan: dict) -> dict:
+    addon, version = plan["addon"], plan["addon_version"]
+    if not isinstance(addon, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,74}", addon):
         raise ValueError("Use the verified add-on ID")
-    if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,31}", v) for v in (version, kodi)):
-        raise ValueError("Use exact add-on and Kodi version labels without spaces")
-    if date.fromisoformat(day).isoformat() != day:
-        raise ValueError("Use YYYY-MM-DD for the recording date")
-    data = {"addon": addon, "addon_version": version, "kodi_version": kodi, "recording_date": day}
+    if not isinstance(version, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,31}", version):
+        raise ValueError("Use the exact add-on version label without spaces")
+    data = {"addon": addon, "addon_version": version}
     if "source_revision" in plan:
         revision = plan["source_revision"]
         if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", revision):
             raise ValueError("Use a full verified source commit or omit source_revision")
         data["source_revision"] = revision
-    slug = re.sub(r"[^a-z0-9_-]", "-", addon.lower()) + "-" + day
-    return data, slug
+    return data
+
+
+def _metadata(plan: dict) -> tuple[dict, str]:
+    data = _project_metadata(plan)
+    kodi, day = plan["kodi_version"], plan["recording_date"]
+    if not isinstance(kodi, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,31}", kodi):
+        raise ValueError("Use the exact Kodi version label without spaces")
+    if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
+        raise ValueError("Use YYYY-MM-DD for the recording date")
+    slug = re.sub(r"[^a-z0-9_-]", "-", data["addon"]) + "-" + day
+    return {**data, "kodi_version": kodi, "recording_date": day}, slug
 
 
 def _receipt_fields(path: Path, expected: str, original: dict) -> dict:
@@ -136,6 +145,95 @@ def _asset(path: Path, kind: str, **source: object) -> dict:
             "sha256": _hash(path), **source}
 
 
+def _install_package(work: Path, destination: Path, manifest_name: str, summary: dict) -> dict:
+    manifest = work / manifest_name
+    manifest.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    manifest.chmod(0o600)
+    destination.mkdir(mode=0o700)
+    installed = []
+    try:
+        for path in [*(work / asset["file"] for asset in summary["assets"]), manifest]:
+            target = destination / path.name
+            os.link(path, target)
+            installed.append(target)
+    except OSError:
+        for target in installed:
+            target.unlink()
+        destination.rmdir()
+        raise
+    return {"manifest": str(destination / manifest.name), **summary}
+
+
+def _screenshot(source: Path, destination: Path, max_size: tuple[int, int]) -> dict:
+    from PIL import Image, ImageOps
+
+    if source.is_symlink() or not source.is_file():
+        raise ValueError("Select a regular local screenshot")
+    with source.open("rb") as stream:
+        raw = stream.read(MAX_SCREENSHOT_BYTES + 1)
+    if len(raw) > MAX_SCREENSHOT_BYTES:
+        raise ValueError("Selected screenshot exceeds 16 MiB")
+    data = BytesIO(raw)
+    with Image.open(data, formats=["PNG", "JPEG"]) as original:
+        source_format = original.format
+        width, height = original.size
+        if (max(width, height) > MAX_SCREENSHOT_SIZE[0]
+                or min(width, height) > MAX_SCREENSHOT_SIZE[1] or getattr(original, "n_frames", 1) != 1):
+            raise ValueError("Use one PNG or JPEG within the 4096 by 2160 image bounds")
+        original.verify()
+    data.seek(0)
+    with Image.open(data, formats=["PNG", "JPEG"]) as original:
+        oriented = ImageOps.exif_transpose(original)
+        if any(value > limit for value, limit in zip(oriented.size, MAX_SCREENSHOT_SIZE, strict=True)):
+            raise ValueError("Use one PNG or JPEG within the 4096 by 2160 image bounds")
+        image = oriented.convert("RGBA" if oriented.has_transparency_data else "RGB")
+        image.info.clear()
+        image.thumbnail(max_size, Image.Resampling.LANCZOS)
+        width, height = image.size
+        with video.private_output(destination) as (output, _):
+            image.save(output, format="PNG")
+            if output.tell() > MAX_SCREENSHOT_BYTES:
+                raise ValueError("Screenshot derivative exceeds 16 MiB. Set a smaller max_size")
+    return _asset(destination, LOCAL_SCREENSHOT, width=width, height=height,
+                  source_sha256=sha256(raw).hexdigest(), source_bytes=len(raw),
+                  source_format=source_format)
+
+
+def produce_screenshots(plan_path: Path, destination: Path) -> dict:
+    """Package selected local PNG/JPEG files as private review derivatives."""
+    plan = video.read_plan(plan_path)
+    project = _project_metadata(plan)
+    name, selections = plan["addon_name"], plan["screenshots"]
+    if not isinstance(name, str) or not name.strip() or len(name) > 120 or not name.isprintable():
+        raise ValueError("Supply a printable add-on name of up to 120 characters")
+    if not isinstance(selections, list) or not 1 <= len(selections) <= 12:
+        raise ValueError("Select between one and twelve screenshots")
+    size = plan.get("max_size", list(MAX_SCREENSHOT_SIZE))
+    if (not isinstance(size, list) or len(size) != 2 or any(
+        type(value) is not int or not 1 <= value <= limit
+        for value, limit in zip(size, MAX_SCREENSHOT_SIZE, strict=True)
+    )):
+        raise ValueError("Set max_size to a width and height within 4096 by 2160")
+
+    with TemporaryDirectory(dir=destination.parent) as scratch:
+        work = Path(scratch)
+        assets = []
+        for number, row in enumerate(selections, 1):
+            if not isinstance(row, dict) or set(row) != {"file", "caption"}:
+                raise ValueError("Each screenshot needs a local file and caption")
+            filename, caption = row["file"], row["caption"]
+            if not isinstance(filename, str) or not filename:
+                raise ValueError("Select a local screenshot path")
+            if (not isinstance(caption, str) or not caption.strip()
+                    or len(caption) > 120 or not caption.isprintable()):
+                raise ValueError("Supply a printable caption of up to 120 characters")
+            output = work / f"screen-{number:02}.png"
+            asset = _screenshot(plan_path.parent / filename, output, (size[0], size[1]))
+            assets.append({**asset, "caption": caption.strip()})
+        summary = {"schema": MEDIA_SCHEMA, **project, "addon_name": name.strip(), "assets": assets}
+        return _install_package(work, destination, "media.json", summary)
+
+
 def produce(manifest: Path, destination: Path) -> dict:
     """Render a video, optional screenshots, one poster and a provenance manifest."""
     plan = video.read_plan(manifest)
@@ -180,23 +278,8 @@ def produce(manifest: Path, destination: Path) -> dict:
                     for path, digest in receipts.items()
                 )):
             raise ValueError("An original or timing sidecar changed during composition")
-        summary = {"schema": "kodi-toolkit-media-v1", **project, "recordings": sources,
+        summary = {"schema": MEDIA_SCHEMA, **project, "recordings": sources,
                    "title": plan.get("title"), "closing": plan.get("closing"),
                    "caption_style": plan.get("caption_style", "standard") if captions else None,
                    "assets": assets}
-        result = work / f"{slug}-media.json"
-        result.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-        result.chmod(0o600)
-        destination.mkdir(mode=0o700)
-        installed = []
-        try:
-            for path in [*(work / asset["file"] for asset in assets), result]:
-                target = destination / path.name
-                os.link(path, target)
-                installed.append(target)
-        except OSError:
-            for target in installed:
-                target.unlink()
-            destination.rmdir()
-            raise
-    return {"manifest": str(destination / result.name), **summary}
+        return _install_package(work, destination, f"{slug}-media.json", summary)

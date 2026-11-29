@@ -68,6 +68,22 @@ alone is insufficient evidence of a project. Choose a
 Setting `--branch` selects checker metadata, while the interpreter determines
 the available stubs.
 
+## Standalone capabilities
+
+| Capability | Required components |
+| --- | --- |
+| Add-on discovery and source review | Toolkit source and Python 3.12 standard library. |
+| Source validation, Kodi API checks and official repository preflight | Matching static lock, including the stubs, mypy and the official checker. Acquire the official index cache once for offline checks. |
+| Portable skills | Read the Markdown or copy selected skill folders and references into a compatible agent. An agent needs its own model and provider. Python is needed only to execute Toolkit commands. |
+| Screenshot-only media package | Python and Pillow from `requirements-image.lock` or the static lane. [Screenshot-only command](media.md#prepare-a-screenshot-only-package) |
+| Local video composition | Python, FFmpeg and ffprobe. Add the caption filters and font if used, and Pillow for a supplied PNG in a video package. [Video input limits](media.md#compose-a-local-video-package) |
+| GitHub screenshot publication package | Python and Pillow, a local media manifest, reviewed derivatives and an explicit destination plan. |
+| Kodi forum BBCode | Python, the add-on manifest and release plan. An optional screenshot manifest supplies draft captions without requiring Pillow at draft time. |
+
+Kodi Lab can be added later for managed native testing. The server owns
+runtime authorization, lifecycle, native capture, Vault, sample libraries
+and recovery. See the [project setup comparison](https://github.com/kcook98765/kodi-lab/blob/main/docs/DEVELOPMENT-SETUP.md).
+
 ## Optional dependencies and platforms
 
 - Read or [copy portable skills](skills.md) directly. Python and the locks

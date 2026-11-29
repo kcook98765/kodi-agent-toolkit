@@ -1,7 +1,8 @@
 # Optional publication tools
 
 Start with a private, visually reviewed [Toolkit media package](media.md).
-Its inputs can be your own local clips or verified Lab exports. Install
+It can contain only [selected local screenshots](media.md#prepare-a-screenshot-only-package),
+or come from local clips or verified Lab exports. Install
 the shared Pillow lock to prepare the image assets. Forum draft and final
 text can use release metadata and reviewed URLs directly.
 Select derivatives and check for private information, attribution, and rights.
@@ -113,6 +114,31 @@ commit), `workflow` (`pull-request` or `direct-commit`), `directory`
 (relative repository path), and `images` with `file` and `description`
 for each selected derivative. Review the resulting PNGs and file hashes.
 
+For screenshot-only media, the existing caption supplies the description
+when the selected row omits `description`. Here is a local preparation example
+using `private-review/media.json` from the screenshot command:
+
+```json
+{
+  "repository": "owner/skin.example",
+  "base_branch": "main",
+  "base_revision": "1111111111111111111111111111111111111111",
+  "workflow": "pull-request",
+  "directory": "docs/media",
+  "images": [{"file": "screen-01.png"}]
+}
+```
+
+Use the reviewed base commit for the real project in place of the example.
+Save the plan as `github-plan.json`, then run:
+
+```sh
+python -m kodi_agent_toolkit.publication github private-review/media.json github-plan.json private-github
+```
+
+This creates a local package in a new directory. The subsequent approval
+steps apply when preparing a repository write.
+
 1. The owner's approval JSON includes `mode: github-commit`,
    `manifest_sha256`, `repository`, `base_branch`, `base_revision`
    and `workflow`. The manifest binds all destinations and image hashes.
@@ -150,8 +176,29 @@ Lab for native evidence. If screenshots are hosted separately, set
 `screenshot_repository` to the approved GitHub media repository. Add
 `required_media` with any required kinds so a missing media row is detected.
 
-After verified delivery, populate the approved URLs and generate a fresh file
-with `forum final`. When a release uses a separate distribution repository,
+To draft from a local screenshot package, leave `media` empty and add
+`--media private-review/media.json`. The draft checks the add-on ID and
+version and the local derivative hashes. Captions become URL placeholders.
+For example, save this as `forum-plan.json` for the matching add-on:
+
+```json
+{
+  "addon": "skin.example",
+  "version": "1.2.0",
+  "repository": "owner/skin.example",
+  "release_status": "development",
+  "changes": ["Added the shortcuts and settings layout"],
+  "kodi_versions": ["Omega 21.3"],
+  "limitations": []
+}
+```
+
+```sh
+python -m kodi_agent_toolkit.publication forum draft ./addon.xml forum-plan.json private-draft.bbcode --media private-review/media.json
+```
+
+After verified delivery, add the selected references and approved URLs to
+the plan's `media` array and generate a fresh file with `forum final`. When a release uses a separate distribution repository,
 use that repository for the release and installation URLs. The Kodi forum
 editor source-mode preview is the final check before the owner posts manually.
 Private YouTube playback does not make a public forum embed accessible.
