@@ -26,6 +26,8 @@
         "kodi_lab_dev_managed_addon_inventory": "allow",
         "kodi_lab_dev_managed_addon_launch": "allow",
         "kodi_lab_dev_managed_addon_setting": "allow",
+        "kodi_lab_dev_managed_credential_list": "allow",
+        "kodi_lab_dev_managed_credential_apply": "allow",
         "kodi_lab_dev_managed_gui": "allow",
         "kodi_lab_dev_managed_logs": "allow",
         "kodi_lab_dev_managed_navigate": "allow",

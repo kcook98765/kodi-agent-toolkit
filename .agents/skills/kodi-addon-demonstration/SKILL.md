@@ -17,3 +17,5 @@ license: MIT
 6. Return the private local path and verified behavior. Review the derived video, screenshots and manifest before selecting any LAN review copies. Leave publication to the owner.
 
 See the Toolkit recording guide for the private export command and optional captions. An expired credential, terminal recording error or changed runtime requires a fresh status check before starting another segment.
+
+Before recording a credential-assisted task, verify that any native credential dialog is closed and recording is stopped during manual entry. Review the full selected video, poster, captions and screenshots privately for sensitive settings and values before LAN review or publication. Use synthetic credentials for workflow demonstrations.

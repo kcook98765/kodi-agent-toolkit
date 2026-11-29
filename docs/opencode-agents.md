@@ -16,6 +16,8 @@ Verify `opencode debug skill --pure`, `opencode debug agent AGENT --pure` and `o
 
 OpenCode shell policy remains operator-controlled. Use a bounded local packaging or validation command for the known project, and use authenticated MCP for native operations. Active global tool rules may merge into a project overlay. Verify the effective profile and connection before live use. Git, credentials, publication, external navigation and profile replacement require their own task authority.
 
+For a credential-assisted task, load `kodi-mcp-testing` and read its [credential workflow](../.agents/skills/kodi-mcp-testing/references/credentials.md). Check that discovery and the effective role allow `managed_credential_list` and `managed_credential_apply`. Verify the exact alias and destination with the owner. The existing Trusted Managed Lab role alone does not grant use of an alias.
+
 Use [the smoke recipe](integration-smoke.md) to check actual model tool choices and runtime results. A connected server and discovered skill only establish setup. Retain private tool observations and report failed or untested steps.
 
 For a disposable qualification run, hand off the exact run ID, site, observed

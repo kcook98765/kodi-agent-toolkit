@@ -16,6 +16,8 @@ For requested distribution screenshots, read [screenshot artwork](references/scr
 
 Reproduce a repair with static validation before editing. Preserve behavior, dependencies and intended logging severity; use a verified target symbolic constant, never a guessed number or deleted level. Kodi modules/stubs must not be executed outside Kodi.
 
+For API keys, ask for an approved alias and follow the credential guidance in `kodi-mcp-testing`. Use manual owner entry for unsupported consumers. Keep values out of prompts, tools, source and evidence.
+
 Make one focused correction and rerun affected checks. For authorized native testing, load `kodi-mcp-testing` and use its managed-v2 workflow. Cold installation tests use the native installer. Ordinary source iteration uses the private workspace and direct deployment. Launch and verify fresh behavior independently.
 
 Completion means the original defect was detected, corrected and rechecked. Distinguish failed, passed, skipped and untested stages; retain warnings. File application, launch dispatch and functional runtime acceptance are separate results. Stop after completion. Unless requested otherwise, summarize change, evidence and limits within 150 words. Standalone development needs no Kodi Lab; deployment requires an authorized managed development profile.
