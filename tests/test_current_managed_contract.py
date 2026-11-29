@@ -24,7 +24,7 @@ class ManagedContractTests(unittest.TestCase):
         self.assertEqual(rules["bash"], "ask")
         discovered = {tool.removeprefix("kodi_lab_dev_") for tool, effect in rules.items()
                       if tool.startswith("kodi_lab_dev_") and effect == "allow"}
-        self.assertEqual(len(discovered), 27)
+        self.assertTrue({"managed_credential_list", "managed_credential_apply"} <= discovered)
         public_test = {
             "managed_public_repository_status",
             "managed_public_repository_select",

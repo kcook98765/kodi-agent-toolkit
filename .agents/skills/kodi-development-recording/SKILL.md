@@ -19,3 +19,5 @@ Follow the normal authorized development workflow and use this skill alongside i
 6. Download and verify every original. Keep the finalized JSON with each original. Use `kodi-toolkit video produce PLAN NEW_DIRECTORY` for a captioned derivative with trimmed segments, a poster and a verified manifest. Use `kodi-toolkit video compose MANIFEST OUTPUT --captions` when a single legacy MP4 is sufficient. Retain originals, commentary and manifest in private storage. The derivative omits gaps between segments. Review screen contents, text and timing locally before providing its path to the owner.
 
 Use the Toolkit recording guide for export and manifest examples. Report failed validation and missing segments accurately and leave publication to the owner.
+
+Before recording a credential-assisted task, verify that any native credential dialog is closed and recording is stopped during manual entry. Review the full selected video, poster, captions and screenshots privately for sensitive settings and values before LAN review or publication. Use synthetic credentials for workflow demonstrations.

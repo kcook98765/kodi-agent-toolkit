@@ -10,4 +10,6 @@ One working profile exists per version, with one running Kodi across versions. A
 
 Import a validated ZIP or package the private workspace, then request native installation once. Kodi handles installation and dependencies. After a focused source edit, use direct deployment and independently observe fresh execution. Treat an add-on's first-run configuration as a separate step. Never blindly approve a third-party dialog.
 
+When a task needs an API key, request an alias and follow [the managed credential workflow](references/credentials.md). Ask for manual owner configuration when the server or add-on does not support application. Keep capture stopped throughout credential entry.
+
 Use [mixed Python guidance](references/mixed-python-addons.md) for scripts, plugins and services. Use the version-compatibility skill for the appropriate static lane. Report static validation, file application, launch dispatch and observed execution distinctly. Keep logs, images and credentials private.

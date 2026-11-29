@@ -36,9 +36,11 @@ The server needs a Trusted Managed Lab credential. Acquire the one shared owner 
 | `managed_addon_install` | `addon`, `version`, `digest` | Yes | `state`, verified `package`, verified `dependencies[]`, and native action/skin observations. Optional `allow_services` takes string `true` or `false`. |
 | `managed_addon_inventory` | — | Yes | Native Kodi add-on rows including `addonid`, `name`, `version`, `enabled` |
 | `managed_addon_launch` | `addon` | Yes | Bounded native launch dispatch result |
-| `managed_addon_setting` | `addon`, `key`, `value` | Yes | Signed add-on setting result |
+| `managed_addon_setting` | `addon`, `key`, `value` | Yes | Ordinary setting write result. Sensitive setting IDs are refused. |
+| `managed_credential_list` | — | Yes | Approved aliases with exact destinations for this client and credential |
+| `managed_credential_apply` | `alias`, `addon`, `setting` | Yes | Verified native write status or a scoped refusal |
 
-`managed_addon_install` can report unconfirmed or failed installation. Check the verified bytes, origin, enablement, dependency results and native observations. `managed_addon_launch` reports dispatch. Observe fresh execution through relevant logs or UI. Settings readback uses add-on behavior or authorized Kodi inspection.
+`managed_addon_install` can report unconfirmed or failed installation. Check the verified bytes, origin, enablement, dependency results and native observations. `managed_addon_launch` reports dispatch. Observe fresh execution through relevant logs or UI. Verify settings through add-on behavior. For credentials, use the [credential workflow](credentials.md) and keep sensitive settings closed.
 
 Snapshot names and capacity are shared across versions in each private scope.
 Use the list result to check capacity before saving. Kodi Lab administrators set
