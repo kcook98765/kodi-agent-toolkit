@@ -23,6 +23,7 @@ MAX_DURATION = 7200
 MAX_CUES = 240
 MAX_CAPTION = 104
 CAPTION_BAND = 80
+LARGE_CAPTION_BAND = 112
 CAPTION_STYLES = {
     "standard": "FontName=DejaVu Sans,FontSize=16,MarginV=10,Outline=1,Shadow=0",
     "large": "FontName=DejaVu Sans,FontSize=19,MarginV=5,Outline=1,Shadow=0",
@@ -165,7 +166,7 @@ def verify(video: Path) -> dict:
     stream = streams[0]
     width, height = (stream[key] for key in ("width", "height"))
     duration = float(data["format"]["duration"])
-    if not (0 < duration <= MAX_DURATION and 0 < width <= 1920 and 0 < height <= 1160):
+    if not (0 < duration <= MAX_DURATION and 0 < width <= 1920 and 0 < height <= 1080 + LARGE_CAPTION_BAND):
         raise ValueError("Recording duration or dimensions are out of bounds")
     return {
         "width": width,
@@ -319,7 +320,7 @@ def compose_plan(plan: dict, root: Path, destination: Path, *, captions: bool) -
     if width % 2 or height % 2 or height > 1080:
         raise ValueError("Use original recordings with even dimensions up to 1920×1080")
     rate = max(item[5] for item in sources)
-    band = CAPTION_BAND if captions else 0
+    band = {"standard": CAPTION_BAND, "large": LARGE_CAPTION_BAND}[style] if captions else 0
     elapsed = cards.get("title", {}).get("duration_ms", 0)
     filters, subtitles, inputs, labels, timeline = [], [], [], [], []
     with TemporaryDirectory() as work:
