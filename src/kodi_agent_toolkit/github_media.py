@@ -78,6 +78,15 @@ def create_commit(
         f"ssh://git@github.com/{repo}.git",
     }:
         raise ValueError("Local origin does not match the approved GitHub repository")
+    push_urls = (
+        _git(checkout, "remote", "get-url", "--push", "--all", "origin")
+        .decode()
+        .splitlines()
+    )
+    if push_urls != [origin]:
+        raise ValueError(
+            "The local origin push URL differs from its reviewed fetch URL"
+        )
     observed = _git(
         checkout, "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}"
     )

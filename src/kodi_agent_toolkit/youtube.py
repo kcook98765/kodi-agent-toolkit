@@ -340,6 +340,8 @@ def upload(
     description = pub._text(manifest["description"], 5000, multiline=True)
     if (
         type(manifest["made_for_kids"]) is not bool
+        or title != manifest["title"]
+        or description != manifest["description"]
         or len(description.encode()) > 5000
         or any(char in title + description for char in "<>")
     ):
