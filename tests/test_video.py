@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import unittest
+from unittest.mock import patch
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -235,6 +236,35 @@ class VideoTests(unittest.TestCase):
         if len(data) != 640 * 80:
             raise ValueError("Caption sample differs from the expected band")
         return data
+
+    def test_private_output_closes_writer_before_link_and_cleanup(self) -> None:
+        destination = self.root / "private.dat"
+        unlink = Path.unlink
+        link = os.link
+
+        def unlink_closed(path, **kwargs):
+            self.assertTrue(writer.closed)
+            unlink(path, **kwargs)
+
+        def link_closed(source, target):
+            self.assertTrue(writer.closed)
+            link(source, target)
+
+        with patch.object(Path, "unlink", autospec=True, side_effect=unlink_closed), patch(
+            "kodi_agent_toolkit.video.os.link", side_effect=link_closed
+        ):
+            with video.private_output(destination) as (writer, staged):
+                writer.write(b"complete")
+            self.assertFalse(staged.exists())
+            self.assertEqual(destination.read_bytes(), b"complete")
+
+            refused = self.root / "refused.dat"
+            with self.assertRaisesRegex(ValueError, "refused"):
+                with video.private_output(refused) as (writer, staged):
+                    writer.write(b"incomplete")
+                    raise ValueError("refused")
+            self.assertFalse(staged.exists())
+            self.assertFalse(refused.exists())
 
     def test_plan_digest_is_for_the_bounded_parsed_bytes(self) -> None:
         path = self.root / "receipt.json"
