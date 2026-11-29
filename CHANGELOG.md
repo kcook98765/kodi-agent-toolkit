@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.1.0-beta.2
+
+Align managed workflow guidance with the authenticated Kodi Lab tools and
+reviewed runtime generation. Add exact ZIP transfer, source development,
+private screenshots and recordings, optional media preparation, and
+administrator-approved credential alias use.
+
 Add opt-in Linux/WSL `screenshot-export` for verified local PNG/JPEG artwork or a
 selected PNG attachment from a private OpenCode 1.19.3 session export. An explicit
 flag adds a relative screenshot declaration while preserving existing metadata.
