@@ -23,11 +23,13 @@ clips. Artwork coverage depends on what the chosen pack supplies or Kodi caches.
    live scan. For a live scan ask the administrator to authorize outbound
    access for the disposable profile before Start. Save the content settings
    and initiate the ordinary Kodi library scan.
-3. Check expected counts and compare movie and show provider IDs and
-   show/season/episode keys where the manifest defines them. Inspect poster,
-   fanart, episode and cast coverage and open the skin's library, details and
-   relevant home widgets. Record missing or mismatched items. Report the scan
-   variant and whether the artwork was available in the native UI.
+3. Check expected counts and open the skin's library, details and relevant
+   home widgets. Inspect poster, fanart, episode and cast coverage. Where
+   approved native JSON-RPC inspection is available, compare movie and show
+   provider IDs and show/season/episode keys against the manifest. With
+   managed navigation alone, report the visible titles and counts you
+   checked and mark provider IDs unverified. Record missing or mismatched
+   items, the scan variant and the artwork visible in the native UI.
 4. After a live scan, return the profile to the administrator to disable
    outbound access and restart. Verify that cached art renders after restart.
    Start one identified synthetic clip, verify the active player and media
