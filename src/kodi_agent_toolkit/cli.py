@@ -22,6 +22,14 @@ def main() -> int:
     admission.add_argument("package", type=Path)
     admission.add_argument("--url", required=True, help="Authorized Kodi Lab MCP endpoint")
     admission.add_argument("--token-file", type=Path, required=True, help="Private Trusted Managed Lab bearer token file")
+    media_submit = sub.add_parser(
+        "managed-media-submit", help="Send one selected copy to private Kodi Lab Media Review"
+    )
+    media_submit.add_argument("file", type=Path)
+    media_submit.add_argument("--url", required=True, help="Authorized Kodi Lab MCP endpoint")
+    media_submit.add_argument("--token-file", required=True, type=Path)
+    media_submit.add_argument("--name", help="Readable review name")
+    media_submit.add_argument("--web-origin", help="Owner Web origin when different from MCP")
     screenshot = sub.add_parser("screenshot-export", help="Import a local screenshot asset; optionally update addon.xml (Linux/WSL)")
     screenshot.add_argument("addon", type=Path, help="Explicit add-on source directory containing addon.xml")
     screenshot.add_argument("destination", help="Relative image path, e.g. resources/screenshots/screenshot-01.png")
@@ -112,6 +120,12 @@ def main() -> int:
         if args.command == "managed-package-import":
             from .managed_package import admit_package
             print(json.dumps(admit_package(args.package, args.url, args.token_file)))
+            return 0
+        if args.command == "managed-media-submit":
+            from .managed_media import submit_media
+            print(json.dumps(submit_media(
+                args.file, args.url, args.token_file, title=args.name, web_origin=args.web_origin
+            ), indent=2))
             return 0
         if args.command == "screenshot-package":
             from .media_production import produce_screenshots

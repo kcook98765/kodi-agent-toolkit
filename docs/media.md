@@ -117,3 +117,26 @@ selected local PNG or JPEG to add-on artwork on Linux or WSL. Select and
 review derivatives locally before preparing any
 [publication package](publication.md). Keep original captures and sidecars
 private.
+
+## Submit selected evidence to Kodi Lab
+
+If the owner requests a private Lab handoff, select and inspect a PNG
+screenshot, an issuer-authorized native MP4 export, or a silent H.264 MP4
+derivative. Keep the local originals. Use a Lab with **Media Review** and a
+current Trusted Managed Lab credential.
+
+```sh
+kodi-toolkit managed-media-submit private-review/demo.mp4 \
+  --url http://127.0.0.1:18100/mcp \
+  --token-file /path/to/private/managed-agent.token \
+  --name "Kodi add-on demonstration"
+```
+
+The command returns a private `review_url`, SHA-256 and byte count. Include
+the review link in the task report. The recipient signs in as a Lab
+administrator. Use the authorized HTTPS MCP endpoint or a local loopback
+HTTP endpoint. Set `--web-origin` if Web uses a separate address. The copy
+is deliberately shared with the Lab administrator audience. Review the
+selected file for credentials or personal content first. When Lab refuses
+a submission, retain the local file and report the refusal. Standalone
+Toolkit processing and local review keep working without Lab.

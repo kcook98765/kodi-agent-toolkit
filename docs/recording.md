@@ -22,7 +22,7 @@ The client checks the SHA-256, stream count, codec and local container before wr
 
 To free a broker slot after verified export, record the local path, recording ID, SHA-256 and first-frame timestamp in your private evidence. Then call `managed_recording_delete` with that exact recording ID and the same issuing credential. Keep the broker copy if the export or verification failed so you can retry. Deletion is explicit and the local original remains available for composition. If a transfer is in progress, wait for it to finish before retrying deletion.
 
-The server allows one active recording, with a 30-minute and 64 MiB limit per segment and a 24-hour retention window. Retained capacity depends on the installed Kodi Lab release and administrator setting. Releases with recording storage management show the effective capacity and refusal reason in **Storage & Maintenance**. Local originals, composed videos and reviewed LAN gallery copies have separate storage lifecycles.
+The server allows one active recording, with a 30-minute and 64 MiB limit per segment and a 24-hour retention window. Retained capacity depends on the installed Kodi Lab release and administrator setting. Releases with recording storage management show the effective capacity and refusal reason in **Storage & Maintenance**. Local originals, broker-retained recordings and copies deliberately submitted to [Kodi Lab Media Review](media.md#submit-selected-evidence-to-kodi-lab) have separate storage lifecycles.
 
 ## Development captions and segments
 

@@ -19,3 +19,11 @@ license: MIT
 See the Toolkit recording guide for the private export command and optional captions. An expired credential, terminal recording error or changed runtime requires a fresh status check before starting another segment.
 
 Before recording a credential-assisted task, verify that any native credential dialog is closed and recording is stopped during manual entry. Review the full selected video, poster, captions and screenshots privately for sensitive settings and values before LAN review or publication. Use synthetic credentials for workflow demonstrations.
+
+
+When the owner requests a Lab review link, inspect a selected local PNG or
+silent H.264 MP4 and submit it with `kodi-toolkit managed-media-submit`
+using the authorized endpoint and private credential file. Include the
+returned `review_url` in the report and keep the originals. Use the
+[optional Lab handoff](../../../docs/media.md#submit-selected-evidence-to-kodi-lab).
+Standalone media processing remains available for projects without Lab.
