@@ -10,10 +10,16 @@ personal provider key.
 [Lab sample-library instructions](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-SAMPLE-LIBRARIES.md)
 
 1. Discover the approved managed generation and check `managed_status` for
-   ownership, readiness and sample-library selection. Ask the administrator
-   to check **Storage & Maintenance → Sample libraries** for the exact pack
-   version, variant, manifest and size. For new setup, the administrator
-   selects the pack on a prepared, stopped disposable profile. For reuse,
+   ownership, readiness and sample-library selection. When **Managed Kodi →
+   Sample library** is available, ask the administrator to use **Set up
+   library** on a prepared, stopped disposable profile. **Realistic Small**
+   generates 20 movies and 30 episodes locally on first use. **Offline test
+   library** generates a fictional fixture. **None** starts a clean profile
+   without sample media. Use **Additional sizes and storage** for larger
+   options or exact pack identity and size. On older Lab versions select an
+   existing prepared pack in **Storage & Maintenance → Sample libraries**.
+   Confirm the selected pack's identity in that inventory and use its
+   matching manifest when validating provider IDs and episode keys. For reuse,
    start an approved profile with the same selection or load an approved
    checkpoint with its exact pack and runtime image. Resume at validation
    when that profile already has the expected populated library. Use the
@@ -25,9 +31,13 @@ personal provider key.
    and choose TV shows for TV. Select **Local information only** for a pack
    with local NFOs or the native movie and TV information providers for a
    live scan. For a live scan ask the administrator to authorize outbound
-   access for the disposable profile before Start. Save the content settings
-   and initiate the ordinary Kodi library scan.
-3. Check expected counts and open the skin's library, details and relevant
+   access for the disposable profile before Start. For an authorized live
+   scan on Omega, use **The Movie Database Python** for Movies and **TMDb TV
+   Shows** for TV.
+   Save the content settings and initiate the ordinary Kodi library scan.
+3. Use **Check library** in Managed Kodi where available. Treat mounted,
+   populated and representative cached artwork as separate observations.
+   Check expected counts and open the skin's library, details and relevant
    home widgets. Inspect poster, fanart, episode and cast coverage. Where
    approved native JSON-RPC inspection is available, compare movie and show
    provider IDs and show/season/episode keys against the manifest. With
@@ -45,7 +55,15 @@ personal provider key.
    workflow](../../../../docs/media.md#submit-selected-evidence-to-kodi-lab).
    Keep provider data and artwork private. Stop Kodi and release ownership
    when the test ends. Keep an approved checkpoint with its exact pack
-   reference and archive if the setup is intended for reuse.
+   reference if the setup is intended for reuse. Verify that the exact
+   referenced pack remains available for each checkpoint you intend to Load.
+   Keep the exact archive for imported media. For built-in media, retain
+   the registered pack with the private managed-state backup. A regenerated
+   pack can have a different sealed identity. If several sites need the same
+   media, follow Lab's custom-ID import workflow before populating a library.
+   Managed snapshot restore stays within its site.
+   To switch an already populated disposable profile, save its intended
+   checkpoint before Reset, then choose the new library from the clean slot.
 
 A local NFO scan qualifies local metadata population. A live provider scan
 qualifies current provider matching and artwork, and an isolated restart

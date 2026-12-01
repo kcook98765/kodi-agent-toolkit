@@ -4,7 +4,12 @@ Ask for a credential alias and the authorized managed generation. If approval
 is missing, ask the owner to select the exact client, active MCP credential,
 managed profile and installed consumer in **Advanced → Credential Vault**.
 The supported Aura OMDb destination is `script.skin.info.service` setting
-`omdb_api_key`. Install and review the intended code before approval.
+`omdb_api_key`. If the installed Lab Vault lists the corresponding
+destination, the same consumer can receive a TMDb credential at
+`tmdb_api_key`. Review and approve each setting separately. Enable or disable
+the add-on's custom TMDb key switch through its supported native settings.
+Ordinary Kodi library scraping uses the native scraper's provider workflow.
+Install and review the intended consumer code before approval.
 
 1. Discover `managed_credential_list` and `managed_credential_apply` on the
    authenticated managed connection. Call the list tool with the intended
