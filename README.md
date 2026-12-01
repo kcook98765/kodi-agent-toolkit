@@ -70,7 +70,10 @@ workspaces, recovery and capture. The Toolkit works independently for source
 development, static checks, agent skills, packaging and local media.
 [Setup comparison](https://github.com/kcook98765/kodi-lab/blob/main/docs/DEVELOPMENT-SETUP.md)
 
-The initial beta lacked end-to-end native deployment evidence. The dated
+The initial beta recorded native deployment and reproduction as **not validated end-to-end**.
+The original agent trials scored **2 PASS, 6 PARTIAL, 5 FAIL**. [Trial results](docs/phase6-results.md)
+
+The dated
 [November 18 integration record](docs/evaluation.md#2026-11-18-kodi-labopencode-integration-acceptance)
 remains PARTIAL, including its tests on Matrix 19.4. Later scoped
 [Nexus and Omega workflow checks](docs/evaluation.md#later-managed-workflow-checks)
