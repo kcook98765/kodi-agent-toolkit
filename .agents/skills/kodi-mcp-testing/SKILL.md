@@ -12,4 +12,6 @@ Import a validated ZIP or package the private workspace, then request native ins
 
 When a task needs an API key, request an alias and follow [the managed credential workflow](references/credentials.md). Ask for manual owner configuration when the server or add-on does not support application. Keep capture stopped throughout credential entry.
 
+For tests that need a populated video library, follow [the managed sample library workflow](references/sample-libraries.md) to choose a pack, run a native scan and verify artwork and playback.
+
 Use [mixed Python guidance](references/mixed-python-addons.md) for scripts, plugins and services. Use the version-compatibility skill for the appropriate static lane. Report static validation, file application, launch dispatch and observed execution distinctly. Keep logs, images and credentials private.
