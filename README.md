@@ -4,6 +4,9 @@ Use the Kodi Agent Toolkit to find and review add-on source, check Kodi API
 compatibility, or give a coding agent reusable Kodi development instructions.
 Start with the standalone tools. Add native testing or media workflows as needed.
 
+**Kodi Forum:** [Kodi Lab development discussion](https://forum.kodi.tv/showthread.php?tid=388999) for Toolkit questions, feedback and shared development background.
+Use [GitHub Issues](https://github.com/kcook98765/kodi-agent-toolkit/issues) for reproducible defects and Toolkit development tracking.
+
 ## Releases and source
 
 The published beta is [v0.1.0-beta.1](https://github.com/kcook98765/kodi-agent-toolkit/releases/tag/v0.1.0-beta.1)
