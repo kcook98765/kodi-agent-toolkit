@@ -1,5 +1,13 @@
 # Repeatable pilot evaluation
-Run from the toolkit's isolated environment with an existing authorized private OpenCode provider/MCP configuration. No cloud comparison is enabled. Pass `--model PROVIDER/MODEL_API_ID` from your verified private OpenCode configuration. The public harness includes no workstation aliases or observer routes. Standalone regression, scorecard and harness-help checks need no provider.
+Run from the toolkit's isolated environment with an existing authorized private OpenCode provider/MCP configuration. No cloud comparison is enabled. Pass `--model PROVIDER/MODEL_API_ID` from your verified private OpenCode configuration. The public harness includes no workstation aliases or observer routes. Standalone regression, scorecard and harness-help checks run offline without a provider:
+
+```sh
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python evaluation/scorecard.py
+.venv/bin/python evaluation/run.py --help
+```
+
+Use the venv interpreter for your platform. For an optional model trial, run:
 
 ```sh
 .venv/bin/python evaluation/run.py --model PROVIDER/MODEL_API_ID --task xml --condition baseline --label new-coder-xml-baseline
