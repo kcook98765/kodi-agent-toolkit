@@ -5,15 +5,19 @@ reviewed real-title Small pack for representative movie and TV artwork, cast
 and widgets. Use the generated fictional Small pack and **Local information
 only** for repeatable offline scans and playback. Both have playable synthetic
 clips. Artwork coverage depends on what the chosen pack supplies or Kodi caches.
+The reviewed native Kodi scrapers can populate the real-title pack without a
+personal provider key.
 [Lab sample-library instructions](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-SAMPLE-LIBRARIES.md)
 
 1. Discover the approved managed generation and check `managed_status` for
    ownership, readiness and sample-library selection. Ask the administrator
    to check **Storage & Maintenance → Sample libraries** for the exact pack
-   version, variant, manifest and size. Request a clean disposable working
-   profile or reuse an approved checkpoint with the same runtime image and
-   exact pack. The administrator selects the pack for the stopped profile. Use
-   the existing [managed workflow](managed-agent-workflow.md) for ownership,
+   version, variant, manifest and size. For new setup, the administrator
+   selects the pack on a prepared, stopped disposable profile. For reuse,
+   start an approved profile with the same selection or load an approved
+   checkpoint with its exact pack and runtime image. Resume at validation
+   when that profile already has the expected populated library. Use the
+   existing [managed workflow](managed-agent-workflow.md) for ownership,
    Start and snapshot checks.
 2. Confirm the started profile reports the pack mounted at
    `/kodi-lab-media/PACK-ID`. In **Videos → Files**, set content on the
@@ -30,8 +34,9 @@ clips. Artwork coverage depends on what the chosen pack supplies or Kodi caches.
    managed navigation alone, report the visible titles and counts you
    checked and mark provider IDs unverified. Record missing or mismatched
    items, the scan variant and the artwork visible in the native UI.
-4. After a live scan, return the profile to the administrator to disable
-   outbound access and restart. Verify that cached art renders after restart.
+4. After the online phase, Stop and release ownership so the administrator
+   can save the isolated network setting. It takes effect on the next Start.
+   Reacquire and restart if needed, then verify that cached art renders.
    Start one identified synthetic clip, verify the active player and media
    identity, then stop and verify idle. Report the scan time and profile and
    thumbnail sizes when comparing packs.
