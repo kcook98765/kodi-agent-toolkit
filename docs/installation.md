@@ -1,5 +1,9 @@
 # Standalone installation and validation
 
+These steps use the moving `main` branch. For the reviewed public beta, use
+[the v0.1.0-beta.1 source release](https://github.com/kcook98765/kodi-agent-toolkit/releases/tag/v0.1.0-beta.1)
+and its [pinned installation guide](https://github.com/kcook98765/kodi-agent-toolkit/blob/v0.1.0-beta.1/docs/installation.md).
+
 Use Git and Python 3.12 with venv support. Discovery and source review use
 Python's standard library. The full static lane uses matching stubs, mypy, the
 official add-on checker and a complete Kodi index cache. The reference Nexus

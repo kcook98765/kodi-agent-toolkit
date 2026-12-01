@@ -75,3 +75,15 @@ Native Program changes, deployment, declared-entry launch and fresh changed-code
 The original campaign's overall result remains **PARTIAL**, with ZIP delivery/GUI-install and cancelled production playback limits among its recorded gaps; **44/46 is not 46/46 acceptance**. A [later remediation acceptance record](https://github.com/kcook98765/kodi-lab/issues/384#issuecomment-6999444095) reports **32 additional OpenCode MCP calls**, browser checks and Omega 21.3 native `workspace_launch`, validating four fixes (#385–#388). Its **PASS** is scoped to those corrections at final Lab `fa7eb39044aae4bde4b3db721cf96590faf9c575`; it does not erase initial limits or add cross-version launch/Reset acceptance.
 
 Neither campaign independently qualifies every Toolkit agent, skill or model, arbitrary user add-ons, physical/household Kodi, every tool/target combination, autonomous repair quality, or native ZIP GUI installation. Static Toolkit validation, native Lab acceptance, model performance and functional application verification remain separate claims. Release-specific isolated stubs still need their own [static lane evidence](stubs.md#four-kodi-lab-target-lanes-2026-11-14). Original failed/blocked model trials and their private artifacts remain historical; no rerun is implied by this documentation update.
+
+## Later managed workflow checks
+
+In November 2026, a [managed Nexus 20.5 run](https://github.com/kcook98765/kodi-agent-toolkit/pull/59)
+used isolated OpenCode 1.19.3 sessions to exercise native repository
+installation and direct edits in a prepared private workspace. A separate
+[Ubuntu Omega 21.3 run](https://github.com/kcook98765/kodi-lab/pull/517)
+exercised OpenCode repository installation, screenshot and recording export,
+captioned composition and private Media Review handoff. These results apply
+to the tested clients, targets and workflows. Original beta and November 18
+findings remain as recorded. General agent reliability, autonomous repair and
+other host/runtime combinations require their own evidence.
