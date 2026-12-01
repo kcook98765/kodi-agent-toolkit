@@ -18,7 +18,8 @@ personal provider key.
    without sample media. Use **Additional sizes and storage** for larger
    options or exact pack identity and size. On older Lab versions select an
    existing prepared pack in **Storage & Maintenance → Sample libraries**.
-   For reuse,
+   Confirm the selected pack's identity in that inventory and use its
+   matching manifest when validating provider IDs and episode keys. For reuse,
    start an approved profile with the same selection or load an approved
    checkpoint with its exact pack and runtime image. Resume at validation
    when that profile already has the expected populated library. Use the
@@ -30,8 +31,9 @@ personal provider key.
    and choose TV shows for TV. Select **Local information only** for a pack
    with local NFOs or the native movie and TV information providers for a
    live scan. For a live scan ask the administrator to authorize outbound
-   access for the disposable profile before Start. On Omega use
-   **The Movie Database Python** for Movies and **TMDb TV Shows** for TV.
+   access for the disposable profile before Start. For an authorized live
+   scan on Omega, use **The Movie Database Python** for Movies and **TMDb TV
+   Shows** for TV.
    Save the content settings and initiate the ordinary Kodi library scan.
 3. Use **Check library** in Managed Kodi where available. Treat mounted,
    populated and representative cached artwork as separate observations.
@@ -53,8 +55,10 @@ personal provider key.
    workflow](../../../../docs/media.md#submit-selected-evidence-to-kodi-lab).
    Keep provider data and artwork private. Stop Kodi and release ownership
    when the test ends. Keep an approved checkpoint with its exact pack
-   reference if the setup is intended for reuse. Keep the exact archive for
-   imported media. A regenerated version can have a different sealed identity.
+   reference if the setup is intended for reuse. Verify that the exact
+   referenced pack remains available for each checkpoint you intend to Load.
+   Keep the exact archive for imported media. A regenerated version can
+   have a different sealed identity.
    To switch an already populated disposable profile, save its intended
    checkpoint before Reset, then choose the new library from the clean slot.
 
