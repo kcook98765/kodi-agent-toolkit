@@ -57,8 +57,11 @@ personal provider key.
    when the test ends. Keep an approved checkpoint with its exact pack
    reference if the setup is intended for reuse. Verify that the exact
    referenced pack remains available for each checkpoint you intend to Load.
-   Keep the exact archive for imported media. A regenerated version can
-   have a different sealed identity.
+   Keep the exact archive for imported media. For built-in media, retain
+   the registered pack with the private managed-state backup. A regenerated
+   pack can have a different sealed identity. If several sites need the same
+   media, follow Lab's custom-ID import workflow before populating a library.
+   Managed snapshot restore stays within its site.
    To switch an already populated disposable profile, save its intended
    checkpoint before Reset, then choose the new library from the clean slot.
 
