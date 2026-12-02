@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from kodi_agent_toolkit.walkthrough import _subtitles, _timeline
+from kodi_agent_toolkit.walkthrough_mcp import ManagedGui
 from kodi_agent_toolkit.walkthrough_pacing import Pacer, resolve, visible_caption
 from kodi_agent_toolkit.walkthrough_run import (
     REGISTRY_SCHEMA,
@@ -66,6 +67,15 @@ class PacingTests(unittest.TestCase):
             self.assertEqual(select(path, env), target)
             with self.assertRaisesRegex(ValueError, "Exactly one"):
                 select(path, {**env, "runtime": "different"})
+
+    def test_snapshot_name_is_forwarded_as_an_argument(self):
+        gui = ManagedGui.__new__(ManagedGui)
+        with patch.object(gui, "_rpc", return_value={"content": [{"text": '{"result":{}}'}]}) as rpc:
+            gui._call("managed_snapshot_load", generation="omega", name="clean")
+        rpc.assert_called_once_with(
+            "tools/call", {"name": "managed_snapshot_load",
+                           "arguments": {"generation": "omega", "name": "clean"}},
+        )
 
     def test_failed_rehearsal_stops_only_the_claimed_site_and_releases(self):
         registry = Path("registry")

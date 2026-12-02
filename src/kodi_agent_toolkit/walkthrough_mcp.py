@@ -79,10 +79,10 @@ class ManagedGui:
         if not {"managed_gui", "managed_navigate"} <= names:
             raise ValueError("The designated credential lacks managed GUI replay capabilities")
 
-    def _call(self, name: str, **arguments: str) -> Any:
-        result = self._rpc("tools/call", {"name": name, "arguments": arguments})
+    def _call(self, tool: str, **arguments: str) -> Any:
+        result = self._rpc("tools/call", {"name": tool, "arguments": arguments})
         if result.get("isError"):
-            raise ValueError(f"Lab refused {name}. Inspect ownership and GUI before retrying")
+            raise ValueError(f"Lab refused {tool}. Inspect ownership and GUI before retrying")
         return json.loads(result["content"][0]["text"])["result"]
 
     def gui(self) -> dict[str, str]:

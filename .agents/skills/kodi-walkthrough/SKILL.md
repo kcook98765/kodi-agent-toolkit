@@ -79,8 +79,8 @@ A request such as “pause for two seconds before selecting” sets `selection_m
    Keep the verified original and record its checksum separately from derivatives.
    External publication requires explicit owner approval.
 
-Read the manifest and production guide at `docs/walkthrough.md` in the
-Toolkit checkout for the schema, CLI examples and private delivery contract.
+Use the project's local walkthrough guide when the installer supplies a
+copy. Otherwise use `docs/walkthrough.md` in the authorized Toolkit checkout for the schema, CLI examples and private delivery contract.
 For Lab operations use the installed tool catalog and the
 [managed workflow](../kodi-mcp-testing/references/managed-agent-workflow.md),
 including [sample library setup](../kodi-mcp-testing/references/sample-libraries.md).
