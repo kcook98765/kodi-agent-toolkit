@@ -8,7 +8,11 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from kodi_agent_toolkit import video, walkthrough
-from kodi_agent_toolkit.walkthrough_mcp import replay_mcp
+from kodi_agent_toolkit.walkthrough_mcp import (
+    capture_replay,
+    replay_mcp,
+    verify_environment,
+)
 
 
 def sample():
@@ -63,6 +67,55 @@ class WalkthroughTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unused"):
                 replay_mcp(manifest, "http://127.0.0.1/mcp", root / "token",
                            receipt=receipt, events=events)
+
+    def test_capture_stops_the_exact_take_after_a_divergent_gui(self):
+        plan = sample()
+        for step in plan["steps"]:
+            step["actions"] = ["up"]
+        active = {"state": "recording", "recording": "a" * 32, "generation": "omega",
+                  "incarnation": "b" * 64, "started_at": "2026-12-01T12:00:00+00:00"}
+        final = {**active, "state": "ready"}
+        with (
+            TemporaryDirectory() as tmp,
+            patch("kodi_agent_toolkit.walkthrough_mcp.verify_environment"),
+            patch("kodi_agent_toolkit.walkthrough_mcp.ManagedGui") as gui,
+            patch("kodi_agent_toolkit.walkthrough_mcp.replay", side_effect=ValueError("GUI changed")),
+            patch.object(video, "download") as download,
+        ):
+            root = Path(tmp)
+            manifest, out = root / "plan.json", root / "take"
+            manifest.write_text(json.dumps(plan))
+            mock = gui.return_value
+            mock.gui.return_value = plan["start"]
+            mock._call.side_effect = [{"recording": active["recording"]}, {}]
+            mock.recording_status.side_effect = [active, final]
+            with self.assertRaisesRegex(ValueError, "GUI changed"):
+                capture_replay(manifest, "http://127.0.0.1/mcp", root / "token",
+                               out, "hd-demonstration", 30)
+            mock._call.assert_called_with("managed_recording_stop", recording=active["recording"])
+            mock.connection.close.assert_called_once_with()
+            download.assert_not_called()
+            self.assertEqual(video.read_plan(out / "receipt.json"), final)
+
+    def test_verify_environment_checks_native_versions_and_mounted_pack(self):
+        plan = sample()
+        plan["environment"]["skin"]["version"] = "4.0.0"
+        plan["environment"]["library_pack"] = "small-1"
+        status = {"generation": "omega", "state": "ready", "bridge": {"kodi_version": "21.3"},
+                  "sample_library": {"pack": "small-1", "state": "mounted"}}
+        inventory = [{"addonid": "skin.estuary", "enabled": True, "version": "4.0.0"}]
+        with TemporaryDirectory() as tmp, patch("kodi_agent_toolkit.walkthrough_mcp.ManagedGui") as gui:
+            root = Path(tmp)
+            manifest = root / "plan.json"
+            manifest.write_text(json.dumps(plan))
+            gui.return_value.gui.return_value = {"skin": "skin.estuary"}
+            gui.return_value._call.side_effect = [status, inventory]
+            result = verify_environment(manifest, "http://127.0.0.1/mcp", root / "token")
+            self.assertEqual(result["sample_pack"], "small-1")
+            inventory[0]["version"] = "3.0.5"
+            gui.return_value._call.side_effect = [status, inventory]
+            with self.assertRaisesRegex(ValueError, "exact enabled version"):
+                verify_environment(manifest, "http://127.0.0.1/mcp", root / "token")
 
     def test_event_timeline_cannot_be_reused_for_an_unrelated_take(self):
         plan = sample()

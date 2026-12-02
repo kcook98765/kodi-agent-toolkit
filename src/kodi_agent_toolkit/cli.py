@@ -78,12 +78,23 @@ def main() -> int:
     checkpoint.add_argument("--window")
     checkpoint.add_argument("--focus")
     checkpoint.add_argument("--skin")
+    verify_walk = walk.add_parser("verify-environment", help="Check native versions and sample pack on the owned Lab")
+    verify_walk.add_argument("manifest", type=Path)
+    verify_walk.add_argument("--url", required=True)
+    verify_walk.add_argument("--token-file", type=Path, required=True)
     replay_walk = walk.add_parser("replay", help="Drive checked directions on an already owned isolated Lab")
     replay_walk.add_argument("manifest", type=Path)
     replay_walk.add_argument("--url", required=True)
     replay_walk.add_argument("--token-file", type=Path, required=True)
     replay_walk.add_argument("--receipt", type=Path)
     replay_walk.add_argument("--events", type=Path)
+    capture_walk = walk.add_parser("capture", help="Record, replay and render one validated native take")
+    capture_walk.add_argument("manifest", type=Path)
+    capture_walk.add_argument("destination", type=Path)
+    capture_walk.add_argument("--url", required=True)
+    capture_walk.add_argument("--token-file", type=Path, required=True)
+    capture_walk.add_argument("--preset", required=True, choices=["demonstration", "hd-demonstration"])
+    capture_walk.add_argument("--seconds", required=True, type=int)
     render_walk = walk.add_parser("render", help="Build a private review bundle")
     for parameter in ("manifest", "events", "receipt", "original", "destination"):
         render_walk.add_argument(parameter, type=Path)
@@ -150,10 +161,17 @@ def main() -> int:
                             if getattr(args, key) is not None}
                 result = walks.append_checkpoint(args.events, args.receipt, args.manifest,
                                                  args.step, observed)
+            elif args.walk_action == "verify-environment":
+                from .walkthrough_mcp import verify_environment
+                result = verify_environment(args.manifest, args.url, args.token_file)
             elif args.walk_action == "replay":
                 from .walkthrough_mcp import replay_mcp
                 result = replay_mcp(args.manifest, args.url, args.token_file,
                                     receipt=args.receipt, events=args.events)
+            elif args.walk_action == "capture":
+                from .walkthrough_mcp import capture_replay
+                result = capture_replay(args.manifest, args.url, args.token_file, args.destination,
+                                        args.preset, args.seconds)
             else:
                 result = walks.render(args.manifest, args.events, args.receipt, args.original,
                                       args.destination, overlay=args.overlay)

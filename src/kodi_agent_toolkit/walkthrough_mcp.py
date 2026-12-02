@@ -3,6 +3,7 @@
 import http.client
 import json
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 from . import video
@@ -29,7 +30,7 @@ class ManagedGui:
         self.path = url.path
         self.generation = generation
         self.headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json",
-                        "Accept": "application/json, text/event-stream"}
+                        "Accept": "application/json, text/event-stream", "Connection": "close"}
         self.request_id = 0
 
     def _rpc(self, method: str, params: dict, *, notification: bool = False) -> dict:
@@ -78,7 +79,7 @@ class ManagedGui:
         if not {"managed_gui", "managed_navigate"} <= names:
             raise ValueError("The designated credential lacks managed GUI replay capabilities")
 
-    def _call(self, name: str, **arguments: str) -> dict:
+    def _call(self, name: str, **arguments: str) -> Any:
         result = self._rpc("tools/call", {"name": name, "arguments": arguments})
         if result.get("isError"):
             raise ValueError(f"Lab refused {name}. Inspect ownership and GUI before retrying")
@@ -94,6 +95,41 @@ class ManagedGui:
 
     def recording_status(self, recording: str) -> dict:
         return self._call("managed_recording_status", recording=recording)
+
+
+def verify_environment(manifest: Path, endpoint: str, token_file: Path) -> dict:
+    """Check the live environment identities that managed MCP can attest."""
+    plan = validate(video.read_plan(manifest))
+    environment = plan["environment"]
+    generation = environment["generation"]
+    gui = ManagedGui(endpoint, token_file, generation)
+    try:
+        gui.connect()
+        status = gui._call("managed_status", generation=generation)
+        if status.get("state") != "ready" or status.get("generation") != generation:
+            raise ValueError("The requested managed generation is not ready")
+        version = status.get("bridge", {}).get("kodi_version")
+        if version != environment["kodi_version"]:
+            raise ValueError("Native Kodi version differs from the resolved manifest")
+        if gui.gui()["skin"] != environment["skin"]["id"]:
+            raise ValueError("Active Kodi skin differs from the resolved manifest")
+        rows = gui._call("managed_addon_inventory", generation=generation)
+        inventory = {row["addonid"]: row for row in rows}
+        packages = []
+        for item in [environment["skin"], *environment["addons"]]:
+            row = inventory.get(item["id"], {})
+            if row.get("version") != item["version"] or row.get("enabled") is not True:
+                raise ValueError(f"Verify the exact enabled version of {item['id']}")
+            packages.append({"id": item["id"], "version": row["version"]})
+        library = status.get("sample_library") or {}
+        if "library_pack" in environment and (
+            library.get("pack") != environment["library_pack"] or library.get("state") != "mounted"
+        ):
+            raise ValueError("The requested built-in sample library is not mounted")
+        return {"generation": generation, "kodi_version": version, "packages": packages,
+                "sample_pack": library.get("pack")}
+    finally:
+        gui.connection.close()
 
 
 def replay_mcp(manifest: Path, endpoint: str, token_file: Path, *, receipt: Path | None = None,
@@ -122,3 +158,66 @@ def replay_mcp(manifest: Path, endpoint: str, token_file: Path, *, receipt: Path
     finally:
         gui.connection.close()
     return {"steps": len(plan["steps"]), "result": "verified"}
+
+
+def _wait_recording(gui: ManagedGui, identifier: str, state: str) -> dict:
+    from time import monotonic, sleep
+
+    deadline = monotonic() + 45
+    while monotonic() < deadline:
+        receipt = gui.recording_status(identifier)
+        if receipt.get("state") == state and receipt.get("started_at"):
+            return receipt
+        if receipt.get("state") in {"failed", "error", "ready"}:
+            break
+        sleep(.25)
+    raise ValueError(f"Lab recording {identifier} did not reach {state}")
+
+
+def _write_json(path: Path, value: dict) -> None:
+    with video.private_output(path) as (stream, _):
+        stream.write((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode())
+
+
+def capture_replay(manifest: Path, endpoint: str, token_file: Path, destination: Path,
+                   preset: str, seconds: int) -> dict:
+    """Drive one previously rehearsed take on still-owned Kodi and retain its original."""
+    from .walkthrough import render
+
+    limits = {"demonstration": 1800, "hd-demonstration": 600}
+    if preset not in limits or not 1 <= seconds <= limits[preset]:
+        raise ValueError("Choose a duration within the selected Lab recording preset’s limit")
+    plan = validate(video.read_plan(manifest))
+    if any("actions" not in step for step in plan["steps"]):
+        raise ValueError("Capture replay requires fixed actions for every checkpoint")
+    generation = plan["environment"]["generation"]
+    verified = verify_environment(manifest, endpoint, token_file)
+    destination.mkdir(mode=0o700)
+    gui = ManagedGui(endpoint, token_file, generation)
+    try:
+        gui.connect()
+        observed = gui.gui()
+        if any(observed.get(key) != value for key, value in plan["start"].items()):
+            raise ValueError("Walkthrough starting GUI state did not match")
+        start = gui._call("managed_recording_start", generation=generation,
+                          preset=preset, seconds=str(seconds))
+        identifier = start["recording"]
+        try:
+            _write_json(destination / "start.json", start)
+            state = _wait_recording(gui, identifier, "recording")
+            binding = capture_binding(state, plan, "recording")
+            events: list[dict] = []
+            replay(plan, gui.gui, gui.navigate, anchor=binding["started_at"],
+                   on_checkpoint=events.append)
+            _write_json(destination / "events.json", {**binding, "events": events})
+        finally:
+            gui._call("managed_recording_stop", recording=identifier)
+            final = _wait_recording(gui, identifier, "ready")
+            _write_json(destination / "receipt.json", final)
+    finally:
+        gui.connection.close()
+    original = destination / "original.mp4"
+    video.download(endpoint, token_file, identifier, final["sha256"], original)
+    rendered = render(manifest, destination / "events.json", destination / "receipt.json",
+                      original, destination / "review")
+    return {"environment": verified, "recording": identifier, "manifest": rendered["manifest"]}

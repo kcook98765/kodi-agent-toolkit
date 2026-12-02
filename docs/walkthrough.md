@@ -58,7 +58,7 @@ template. Replace its illustrative identity fields with native observations.
 | Field | Contents |
 | --- | --- |
 | `request`, `audience`, `title`, `description`, `caption_language` | Plain text, including a language tag such as `en` or `es`. Optional presentation and target duration document user preferences. |
-| `environment` | `mode`, `generation`, exact `kodi_version`, immutable `runtime`, `library`, `skin`, `addons` and `baseline` in saved mode. Each package records `id`, `version`, `source` and optional `sha256`. Record requested and resolved settings, package release channel, library digest, quality and retention as applicable. |
+| `environment` | `mode`, `generation`, exact `kodi_version`, immutable `runtime`, `library`, `skin`, `addons` and `baseline` in saved mode. Each package records `id`, `version`, `source` and optional `sha256`. Record requested and resolved settings, package release channel, sample `library_pack` ID and digest, quality and retention as applicable. |
 | `start` | Verified GUI identity using any combination of `window`, `focus` and `skin`. Match the exact native labels. |
 | `steps[]` | Unique `id`, written `instruction` and an `expect` observation using the same fields. Optional `actions` are fixed Kodi remote directions, `select`, `back`, `home`, `context_menu` or `info`. Use `[]` for an observation without input and omit `actions` for a manually driven step. Optional `hold_ms`, `caption`, `caption_ms` (defaults to 4000 ms, always at least 1000 ms) and `chapter`. |
 | Recording event log | `recording`, `started_at`, `generation`, `incarnation`, and ordered `events[]` with `id`, actual `ms` from the first frame, and matching `observed` fields. The finalized Lab receipt supplies source geometry, cadence, checksum, duration and timing. |
@@ -69,6 +69,13 @@ tokens, account data and private stream or endpoints out of retained media,
 manifests and public source.
 
 ## Rehearse, capture and render
+
+For a fully checked fixed-action plan, rehearse and restore the starting
+point, then use `kodi-toolkit walkthrough capture plan.json take --preset
+hd-demonstration --seconds 180 --url "$WALKTHROUGH_MCP" --token-file
+"$WALKTHROUGH_TOKEN_FILE"`. The command runs on the already-owned isolated
+profile. It stops the specific take, exports the original and renders the
+bundle. Keep the runtime lease until verification and closeout are complete.
 
 1. Validate the plan. With the isolated slot owned and ready, rehearse every
    step against the actual Kodi GUI. Observe the actual result, restore the
@@ -84,10 +91,15 @@ manifests and public source.
 
 ```sh
 kodi-toolkit walkthrough validate plan.json
+kodi-toolkit walkthrough verify-environment plan.json --url "$WALKTHROUGH_MCP" --token-file "$WALKTHROUGH_TOKEN_FILE"
 kodi-toolkit walkthrough replay plan.json --url "$WALKTHROUGH_MCP" --token-file "$WALKTHROUGH_TOKEN_FILE"
 kodi-toolkit walkthrough checkpoint plan.json active.json events.json settings --window Settings
 kodi-toolkit walkthrough render plan.json events.json finalized.json original.mp4 review
 ```
+
+The environment check compares native versions, active skin and the named
+sample pack. Record binary package digests and runtime provenance from
+the corresponding installation receipts.
 
 The CLI derives SRT and WebVTT from the same verified timeline as the
 burned-in variant. Captions default to a band below the GUI. Use `--overlay`

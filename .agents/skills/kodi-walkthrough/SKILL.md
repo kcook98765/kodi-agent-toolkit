@@ -29,6 +29,8 @@ reference material.
    mismatch. Set up the requested library using Lab's sample-library controls
    or an authorized isolated baseline. Prefer synthetic data.
 3. Write the plan and validate it with `kodi-toolkit walkthrough validate`.
+   Check the live version, skin, enabled add-ons and optional sample-pack ID
+   with `kodi-toolkit walkthrough verify-environment`.
    Keep environment preparation distinct from steps the video teaches.
    Capture expected window, focus or skin at significant transitions.
    Derive holds from the requested duration and supported recorder limit.
@@ -36,7 +38,9 @@ reference material.
    the same start state. Use a stopped private snapshot when it materially
    helps reproduce a baseline. Retain named baselines on request and check quota.
 4. Start one continuous take with the
-   selected preset. Wait for status with `started_at`, then drive the
+   selected preset. An all-action storyboard can use `kodi-toolkit walkthrough
+   capture` after restore to use one command for pacing, capture and export.
+   For guided interactive input, wait for status with `started_at`, then drive the
    rehearsed Kodi action sequence. Log checkpoints from actual observations
    with the first-frame timestamp. Hold each demonstrative screen. Stop an
    unsuccessful take and retain its evidence privately. Start another take
