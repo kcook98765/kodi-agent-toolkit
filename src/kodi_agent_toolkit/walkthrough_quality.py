@@ -109,35 +109,54 @@ def _action_windows(rows: list[dict], events: list[dict]) -> tuple[list[tuple[in
     return windows, measured
 
 
-def _explained(left: int, right: int, reasons: list[tuple[int, int, str]]) -> tuple[int, list[str]]:
+def _unexplained(left: int, right: int, holds: list[tuple[int, int, str]]) -> Iterable[tuple[int, int]]:
     until = left
-    covered = 0
-    labels = []
-    for start, end, reason in reasons:
-        first, last = max(left, start, until), min(right, end)
-        if last > first:
-            covered += last - first
-            until = last
-            labels.append(reason)
-    return covered, list(dict.fromkeys(labels))
+    for start, end, _ in holds:
+        if start >= right:
+            break
+        if end <= max(until, start):
+            continue
+        if start > until:
+            yield until, start
+        until = min(right, end)
+    if until < right:
+        yield until, right
 
 
-def _caption_report(srt: str, rows: list[dict]) -> dict:
-    timestamp = r"(\d{2}):(\d{2}):(\d{2}),(\d{3})"
-    pairs = re.findall(rf"(?m)^{timestamp} --> {timestamp}$", srt)
+def _caption_report(srt: str, rows: list[dict], duration: int) -> dict:
+    timestamp = r"(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})"
+    cue = re.compile(rf"(\d+)\n{timestamp} --> {timestamp}\n(.+)", re.DOTALL)
+    blocks = re.split(r"\n[ \t]*\n", srt.strip()) if srt.strip() else []
+    expected = [row for row in rows if "caption" in row]
 
     def milliseconds(numbers: tuple[str, ...]) -> int:
         hours, minutes, seconds, fraction = map(int, numbers)
         return ((hours * 60 + minutes) * 60 + seconds) * 1000 + fraction
 
-    intervals = [(milliseconds(pair[:4]), milliseconds(pair[4:])) for pair in pairs]
-    expected = [row["ms"] for row in rows if "caption" in row]
-    deviations = [abs(start - cue) for (start, _), cue in zip(intervals, expected)]
-    return {"expected_cues": len(expected), "rendered_cues": len(intervals),
-            "matched_cues": sum(difference <= 200 for difference in deviations),
+    deviations = []
+    previous_end = rendered = matched = visible = 0
+    for index, block in enumerate(blocks, 1):
+        match = cue.fullmatch(block)
+        if match is None:
+            continue
+        number, *times, wording = match.groups()
+        start, end = milliseconds(tuple(times[:4])), milliseconds(tuple(times[4:]))
+        rendered += 1
+        ordered = previous_end <= start < end <= duration
+        if ordered:
+            visible += end - start
+        previous_end = max(previous_end, end)
+        if index <= len(expected):
+            row = expected[index - 1]
+            deviations.append(abs(start - row["ms"]))
+            if (int(number) == index and ordered and end - start >= 1000 and deviations[-1] <= 200
+                    and wording.split() == row["caption"].split()):
+                matched += 1
+    return {"expected_cues": len(expected), "rendered_cues": rendered,
+            "matched_cues": matched,
             "maximum_start_offset_ms": max(deviations, default=None),
-            "visible_ms": sum(end - start for start, end in intervals),
-            "passed": bool(expected) and len(intervals) == len(expected) and all(x <= 200 for x in deviations)}
+            "visible_ms": visible,
+            "passed": bool(expected) and matched == len(blocks) == len(expected)}
 
 
 def assess(plan: dict, rows: list[dict], log: dict, duration: int, visual: list[int],
@@ -146,15 +165,13 @@ def assess(plan: dict, rows: list[dict], log: dict, duration: int, visual: list[
     progress = [ms for ms in visual if 0 <= ms < duration and any(a <= ms <= b for a, b in windows)]
     documented = sorted((row["ms"], row["ms"] + requested_hold(plan, row), row["hold_reason"])
                         for row in rows if row.get("hold_reason"))
-    gaps = []
-    for start, end in itertools.pairwise([0, *progress, duration]):
-        explained, reasons = _explained(start, end, documented)
-        idle = end - start - explained
-        gaps.append({"start_ms": start, "end_ms": end, "unexplained_ms": idle,
-                     "documented_ms": explained, "reasons": reasons})
+    gaps = [{"start_ms": start, "end_ms": end, "unexplained_ms": end - start,
+             "documented_ms": 0, "reasons": []}
+            for left, right in itertools.pairwise([0, *progress, duration])
+            for start, end in _unexplained(left, right, documented)]
     flagged = [gap for gap in gaps if gap["unexplained_ms"] > WARN_MS]
-    longest = max(gap["unexplained_ms"] for gap in gaps)
-    captions = _caption_report(srt, rows)
+    longest = max((gap["unexplained_ms"] for gap in gaps), default=0)
+    captions = _caption_report(srt, rows, duration)
     pacing = resolve(plan.get("pacing"))
     floor = sum(phase_hold(row, pacing) if "pause" in row else row.get("hold_ms", 0) for row in plan["steps"])
     navigation = sum(len(row.get("actions", [])) for row in plan["steps"])
@@ -170,6 +187,8 @@ def assess(plan: dict, rows: list[dict], log: dict, duration: int, visual: list[
         "longest_unexplained_inactivity_ms": longest,
         "unexplained_idle_ms": sum(gap["unexplained_ms"] for gap in flagged),
         "flagged_intervals": flagged,
+        "documented_holds": [{"start_ms": start, "end_ms": min(end, duration), "reason": reason}
+                             for start, end, reason in documented if start < min(end, duration)],
         "actual_duration_ms": duration,
         "planned_pacing_floor_ms": floor,
         "captions": captions,

@@ -50,3 +50,39 @@ class PresentationQualityTests(unittest.TestCase):
         report = assess({"steps": [explained, second]}, [explained, second], events, 15_000, visual, {}, srt)
         self.assertEqual(report["longest_unexplained_inactivity_ms"], 2800)
         self.assertEqual(report["status"], "passed")
+
+    def test_documented_hold_separates_independent_idle_intervals(self):
+        hold = {"id": "wait", "ms": 6000, "caption": "Watch the guide load",
+                "hold_ms": 13_000, "hold_reason": "The guide is loading."}
+        next_step = {"id": "loaded", "ms": 25_000, "actions": ["down"]}
+        rows = [hold, next_step]
+        events = {"events": [{"inputs": []}, {"inputs": [{"ms": 24_900, "action": "down"}]}]}
+        srt = "1\n00:00:06,000 --> 00:00:10,000\nWatch the guide load\n"
+        report = assess({"steps": rows}, rows, events, 27_000, [25_000], {}, srt)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["longest_unexplained_inactivity_ms"], 6000)
+        self.assertEqual(report["unexplained_idle_ms"], 12_000)
+        self.assertEqual([(gap["start_ms"], gap["end_ms"]) for gap in report["flagged_intervals"]],
+                         [(0, 6000), (19_000, 25_000)])
+        self.assertEqual(report["documented_holds"],
+                         [{"start_ms": 6000, "end_ms": 19_000, "reason": hold["hold_reason"]}])
+
+    def test_caption_matches_checked_wording_and_valid_nonoverlapping_cue_times(self):
+        first = {"id": "one", "ms": 300, "caption": "Open the library"}
+        next_step = {"id": "two", "ms": 2300, "caption": "Show movies"}
+        rows = [first, next_step]
+        events = {"events": [{"inputs": [{"ms": 250}]}, {"inputs": [{"ms": 2250}]}]}
+        srt = ("1\n00:00:00,300 --> 00:00:02,300\nOpen the\nlibrary\n\n"
+               "2\n00:00:02,300 --> 00:00:04,000\nShow movies\n")
+
+        def grade(subtitles):
+            return assess({"steps": rows}, rows, events, 4000, [300, 2300], {}, subtitles)
+
+        self.assertTrue(grade(srt)["captions"]["passed"])
+        for old, new in (("Show movies", ""), ("Show movies", "Play music"),
+                         ("04,000", "01,900"), ("04,000", "04,001"),
+                         ("00,300 --> 00:00:02,300", "00,300 --> 00:00:02,301")):
+            with self.subTest(old=old, new=new):
+                report = grade(srt.replace(old, new))
+                self.assertFalse(report["captions"]["passed"])
+                self.assertEqual(report["status"], "failed")
