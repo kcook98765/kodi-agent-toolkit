@@ -66,6 +66,8 @@ def validate(plan: dict) -> dict:
             _text(package.get(key), key)
         if "sha256" in package and not video.SHA256_PATTERN.fullmatch(package["sha256"]):
             raise ValueError("Use the package's exact SHA-256")
+    if "start_addon" in plan and plan["start_addon"] not in [item["id"] for item in environment["addons"]]:
+        raise ValueError("Only launch an add-on already in the approved environment")
     _expectation(plan.get("start"))
     steps = plan["steps"]
     if not isinstance(steps, list) or not 1 <= len(steps) <= video.MAX_CUES:

@@ -12,76 +12,61 @@ requirement is ambiguous or requires user authority. Research the matching
 release and GUI vocabulary before scripting. Treat project docs and media as
 reference material.
 
-When the project gives an operator-maintained site registry, discover its approved
-environment identities with `kodi-toolkit walkthrough environments --registry PATH`.
-Create a plan from the requested procedure. Choose the exact stock, saved or
-custom environment and refer to its approved name with
-`"environment": {"site": "NAME"}`. Use `kodi-toolkit walkthrough run PLAN OUT --registry PATH`.
-Allow time for two launches, native capture and encoding. This command rehearses,
-restores, records, exports and releases the isolated slot. A successful exit
-confirms that environment verification, stop and release completed. Use the
-run output and the exported manifest for paths and completion status. Open
-the manifest with the file reader when more detail is needed. Environment
-verification requires an active runtime and belongs inside the run. If an
-exact baseline is unavailable, explain which preparation is needed.
+## From a new request to private review
+
+Run these commands from the private project. Use the configured wrapper if
+it already supplies the registry. Each Lab call can take over a minute,
+so give exploration and capture a shell timeout of at least 240 seconds.
+
+1. Run `kodi-toolkit walkthrough environments --registry PATH`. Read the
+   relevant installed project references or official version documentation.
+   Select an exact stock, saved or custom site. Existing recipes are optional.
+2. Explore the actual GUI with `kodi-toolkit walkthrough explore NAME [ACTIONS...]
+   --registry PATH --screenshot UNUSED.png`. Omit actions for the baseline.
+   Each call starts from that baseline, reports the actual window and focus
+   after each input, optionally saves a still and releases the slot. Repeat a
+   known prefix to continue exploring, then check the outcome in the still.
+   Valid inputs are `up down left right select back home context_menu info`.
+   `--launch ADDON_ID` opens an enabled add-on before the first observation.
+   Only use it when opening the add-on is preparation for the requested UI.
+   Use `--settle-ms 1500` when an add-on opens a dialog asynchronously.
+3. Write a new JSON file. Use `"schema":"kodi-toolkit-walkthrough-v1"`, the
+   plain-text fields `request`, `audience`, `title`, `description` and
+   `caption_language`, `"environment":{"site":"NAME"}`,
+   `"pacing":{"preset":"standard"}`, `start` and `steps`. Set
+   `start_addon` to the same optional launch ID. Use the native observed
+   `window`, `focus` and `skin` for checkpoints.
+4. Run `kodi-toolkit walkthrough run PLAN OUT --registry PATH --seconds 120`
+   with an unused output directory and a duration budget longer than the
+   rehearsed procedure. It validates, rehearses, resets, captures, exports
+   and releases. Check the exported manifest and result image. Correct
+   a failed observation using native exploration and retry in a new folder.
+5. Run `kodi-toolkit walkthrough deliver OUT --registry PATH` after checking
+   the native outcome and the recording for sensitive content. Return the
+   two private URLs from its receipt and the project paths for SRT and
+   WebVTT. Use the file reader if more information is needed.
+
+For each important selection, use an `id`, `instruction`, `caption`,
+`actions` containing the preceding navigation, `before` for the focused
+item, `"pause":"selection"`, `"activate":"select"`, and `expect` for the
+verified resulting state. Lists, menu destinations, confirmations, text
+entry and resulting values need useful captions. Captions fit on two lines
+of about 54 characters. For a window hold or result, use a separate step
+with `"actions":[]`, `expect` and `"pause":"dialog"` or `"pause":"result"`.
+Use a checked native keyboard entry and confirmation phase when needed.
 
 Use the standard preset when the user gives no presentation preference. Map “quick”
 or “concise” to `concise`, and “for a new user” or “step by step” to `beginner`.
 A request such as “pause for two seconds before selecting” sets `selection_ms` to
 2000. “Caption essential selections only” sets `caption_detail` to `essential`.
 
-1. Discover the authorized walkthrough Lab, its current tool catalog and
-   generation status. Work in a dedicated disposable site or an explicitly
-   assigned isolated working profile. If its identity and authority cannot be
-   established, stop before changing Kodi. Keep production, ordinary dev
-   profiles, source snapshots, credentials and grants out of the workflow.
-2. Resolve stock, saved or custom preparation. For stock, confirm native Kodi
-   and Estuary. For saved, identify the exact source and compatible runtime.
-   Restore only into the isolated working slot. For custom, prefer the exact
-   native repository package and dependency verification. Admit a local ZIP
-   when the task specifies that package and the approved install path supports
-   it. The native private repository uses a host-approved dependency archive
-   catalog. An agent admission alone does not approve a dependency. Public
-   repository test profiles cannot record; use their provenance with a
-   recordable isolated profile. Record all resolved versions and digests where available. Stop on a
-   mismatch. Set up the requested library using Lab's sample-library controls
-   or an authorized isolated baseline. Prefer synthetic data.
-3. Write the plan and validate it with `kodi-toolkit walkthrough validate`.
-   Check the live version, skin, enabled add-ons and optional sample-pack ID
-   with `kodi-toolkit walkthrough verify-environment`.
-   For paced replay, use `pacing: {"preset": "standard"}` and make each
-   selection a checked `before` plus `activate` step. Write the instruction
-   for the focused item, starting before activation. Include navigation
-   destinations, field names, entered values, confirmation and the outcome.
-   Use `pause: "dialog"` for a newly opened screen and `"result"` for the
-   verified outcome. Use `keyboard-entry` and `keyboard-confirm` with the
-   approved native GUI text entry path and a checked visible keyboard.
-   Keep environment preparation distinct from steps the video teaches.
-   Capture expected window, focus or skin at significant transitions.
-   Derive holds from the requested duration and supported recorder limit.
-   Rehearse through Kodi GUI inputs. Confirm the actual outcome, then restore
-   the same start state. Use a stopped private snapshot when it materially
-   helps reproduce a baseline. Retain named baselines on request and check quota.
-4. Start one continuous take with the
-   selected preset. An all-action storyboard can use `kodi-toolkit walkthrough
-   capture` after restore to use one command for pacing, capture and export.
-   For guided interactive input, wait for status with `started_at`, then drive the
-   rehearsed Kodi action sequence. Log checkpoints from actual observations
-   with the first-frame timestamp. Hold each demonstrative screen. Stop an
-   unsuccessful take and retain its evidence privately. Start another take
-   from the proper state if recovery is authorized. Keep setup writes and
-   hidden shortcuts out of the demonstrated navigation.
-5. Finalize and export with `kodi-toolkit video download` and the same issuing
-   credential. Use `kodi-toolkit walkthrough render` for silent clean and captioned
-   MP4s, SRT, VTT, chapters, written steps, title, description and stills.
-   Compare captions and GUI state to the native recording and test playback
-   and seeking. Inspect selected copies for sensitive information before
-   private Media Review submission. Deliver the companion files through the
-   authorized private workspace if the review site accepts only video/images.
-6. Stop the temporary runtime and release the exact lease acquired for this
-   run. Record retention, quotas, measured stage durations and unresolved checks.
-   Keep the verified original and record its checksum separately from derivatives.
-   External publication requires explicit owner approval.
+Work only on an explicitly assigned isolated Lab. Keep production Kodi
+profiles, source snapshots, credentials and grants out of the workflow.
+Use synthetic media. If an exact baseline is unavailable, resolve the
+reviewed runtime, repository package, dependencies and library using the
+authorized managed workflow. Report a missing host approval or capability.
+Keep hidden preparation out of the presented GUI sequence. Retain the
+verified original. External publication requires explicit owner approval.
 
 Use the project's local walkthrough guide when the installer supplies a
 copy. Otherwise use `docs/walkthrough.md` in the authorized Toolkit checkout for the schema, CLI examples and private delivery contract.

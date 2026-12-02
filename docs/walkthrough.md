@@ -22,9 +22,11 @@ Set up an authorized isolated Kodi Lab site or working slot for this role.
 Add the disabled `kodi_lab_walkthrough` example from the
 [connection template](../examples/opencode/connections.example.json), set the
 site's exact URL and private credential, then enable it for that scope. Use
-the existing Lab-approved access mechanism. Ensure the agent can run the trusted
-Toolkit CLI and write in the selected private project. Configure a separate
-authorized Media Review endpoint if the site is cleared at the end of the job.
+the existing Lab-approved access mechanism. A role using the assigned-site
+commands below can leave that direct MCP connection disabled. Ensure the
+agent can run the trusted Toolkit CLI and write in the selected private
+project. Keep upstream release documentation readable in the project if
+network research is disabled.
 Keep provider settings and credentials in private configuration.
 
 For a fresh project, check `opencode debug agent "Kodi Walkthrough"`,
@@ -161,7 +163,10 @@ library and dependency materials must be available.
 
 ```sh
 kodi-toolkit walkthrough environments --registry /private/sites.json
+kodi-toolkit walkthrough explore isolated-stock-omega --registry /private/sites.json \
+  --screenshot initial.png
 kodi-toolkit walkthrough run plan.json take --registry /private/sites.json --seconds 180
+kodi-toolkit walkthrough deliver take --registry /private/sites.json
 ```
 
 A storyboard passed to `run` can use an exact approved name as
@@ -175,3 +180,31 @@ exports, stops and releases. A local lock serializes users of the same
 registry and endpoint. After a crash, inspect the exact slot and process
 before clearing an abandoned lock. Requests with no exact approved
 environment still need operator preparation.
+
+For a novel procedure, obtain native window and focus observations using
+`explore SITE ACTION...`. Each call starts from the reviewed baseline and
+stops and releases on exit. Probe a short prefix, extend it with the next
+actions and save a private still with `--screenshot` when a verified focus
+label alone does not show the result. Use `--settle-ms` for asynchronous
+add-on dialogs. Use `--launch ADDON_ID` and the matching optional
+`start_addon` field in a plan to prepare an approved add-on's initial GUI
+when launching it is outside the procedure.
+
+For unattended private delivery, give the registry a `private_review`
+object containing the assigned Kodi Lab MCP `endpoint`, its own private
+`token_file` path, and the owner-facing `web_origin`. The destination can
+be the recording site or a separate site. The trusted Toolkit process
+uses that site's submission credential and checks each returned digest.
+The model receives the two private review URLs and the local companion
+paths. The native receipt and `private-review.json` preserve the link from
+source file to submitted copy. Existing Media Review authentication,
+validation and quotas apply. The Kodi credential remains necessary for
+source recording retrieval.
+
+On an agent host, install an operator-controlled launcher for the assigned
+commands that supplies the fixed registry path. Expose only the required
+commands in role permissions. Keep the launcher, registry and token files
+outside the role's writable paths, and omit the owner's review connection
+from the role's MCP tools. Start a fresh Web session in the configured
+project, choose **Kodi Walkthrough**, and describe the video. A procedure
+specific storyboard is optional.

@@ -1,12 +1,16 @@
 """Select and run a walkthrough on an operator-assigned isolated Lab slot."""
 
+from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic, sleep
 
 from . import video
-from .walkthrough import _wait_gui, replay, validate
-from .walkthrough_mcp import ManagedGui, _write_json, capture_replay, verify_environment
+from .walkthrough import ACTIONS, _wait_gui, replay, validate
+from .walkthrough_mcp import (
+    ManagedGui, _write_json, capture_replay, verify_environment, verify_live_environment,
+)
 
 REGISTRY_SCHEMA = "kodi-toolkit-walkthrough-sites-v1"
 
@@ -26,6 +30,13 @@ def environments(path: Path) -> list[dict]:
     """Describe the available environments without exposing connection settings."""
     return [{"name": target["name"], "environment": target["environment"]}
             for target in _targets(path)]
+
+
+def named_target(registry: Path, name: str) -> dict:
+    matches = [target for target in _targets(registry) if target["name"] == name]
+    if len(matches) != 1:
+        raise ValueError("Choose one site name from the approved environment inventory")
+    return matches[0]
 
 
 def _package_identities(environment: dict) -> set[tuple[str, str, str | None]]:
@@ -51,10 +62,7 @@ def run(manifest: Path, registry: Path, destination: Path, preset: str, seconds:
     plan = video.read_plan(manifest)
     environment = plan.get("environment")
     if isinstance(environment, dict) and environment.keys() == {"site"}:
-        matches = [target for target in _targets(registry) if target["name"] == environment["site"]]
-        if len(matches) != 1:
-            raise ValueError("Choose one site name from the approved environment inventory")
-        target = matches[0]
+        target = named_target(registry, environment["site"])
         plan["environment"] = {**target["environment"], "baseline": target["baseline"]}
         with TemporaryDirectory(dir=destination.parent) as temporary:
             resolved = Path(temporary) / "resolved-plan.json"
@@ -74,19 +82,47 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
         raise ValueError("Unattended capture needs a fully checked action plan")
     environment = plan["environment"]
     target = select(registry, environment)
-    token = registry.parent / target["token_file"]
-    endpoint = target["endpoint"]
-    baseline = target["baseline"]
     generation = environment["generation"]
     if destination.exists() or destination.is_symlink():
         raise ValueError("Choose an unused take directory")
+    display = "1280x720" if preset == "hd-demonstration" else "640x360"
+    started = monotonic()
+    with assigned_slot(registry, target, generation) as gui:
+        def restore() -> None:
+            restore_slot(gui, target, display, plan.get("start_addon"))
+            _wait_gui(gui.gui, plan["start"], "initial GUI", timeout=12)
+
+        restore()
+        verify_environment(manifest, target["endpoint"], registry.parent / target["token_file"])
+        prepared = monotonic()
+        replay(plan, gui.gui, gui.navigate)
+        rehearsed = monotonic()
+        gui._call("managed_stop", generation=generation)
+        restore()
+        reset = monotonic()
+        result = capture_replay(manifest, target["endpoint"], registry.parent / target["token_file"],
+                                destination, preset, seconds)
+    result["preparation"] = {"site": target["name"], "baseline": target["baseline"]}
+    result["seconds"] = {"prepare": round(prepared - started, 2),
+                         "rehearse": round(rehearsed - prepared, 2),
+                         "reset": round(reset - rehearsed, 2),
+                         "total": round(monotonic() - started, 2)}
+    return result
+
+
+@contextmanager
+def assigned_slot(registry: Path, target: dict, generation: str):
+    endpoint = target["endpoint"]
+    baseline = target["baseline"]
     lock = registry.parent / (".walkthrough-" + sha256(endpoint.encode()).hexdigest()[:12])
-    lock.mkdir(mode=0o700)
+    try:
+        lock.mkdir(mode=0o700)
+    except FileExistsError as error:
+        raise ValueError("The assigned walkthrough slot is in use. Retry when the other run finishes.") from error
     gui = None
     acquired = False
-    started = False
     try:
-        gui = ManagedGui(endpoint, token, generation, timeout=125)
+        gui = ManagedGui(endpoint, registry.parent / target["token_file"], generation, timeout=125)
         gui.connect()
         state = gui._call("managed_status", generation=generation)
         if state.get("owner") is not None or state.get("state") != "stopped":
@@ -96,31 +132,61 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
             raise ValueError("The designated credential cannot see the reviewed reset baseline")
         gui._call("managed_acquire")
         acquired = True
-        display = "1280x720" if preset == "hd-demonstration" else "640x360"
-
-        def restore() -> None:
-            gui._call("managed_snapshot_load", generation=generation, name=baseline)
-            gui._call("managed_start", generation=generation, display=display)
-            _wait_gui(gui.gui, plan["start"], "initial GUI", timeout=12)
-
-        started = True
-        restore()
-        verify_environment(manifest, endpoint, token)
-        replay(plan, gui.gui, gui.navigate)
-        gui._call("managed_stop", generation=generation)
-        restore()
-        result = capture_replay(manifest, endpoint, token, destination, preset, seconds)
-        result["preparation"] = {"site": target["name"], "baseline": baseline}
-        return result
+        yield gui
     finally:
         try:
             if gui is not None and acquired:
                 try:
-                    if started:
-                        gui._call("managed_stop", generation=generation)
+                    gui._call("managed_stop", generation=generation)
                 finally:
                     gui._call("managed_release")
         finally:
             if gui is not None:
                 gui.connection.close()
             lock.rmdir()
+
+
+def restore_slot(gui: ManagedGui, target: dict, display: str, addon: str | None = None) -> None:
+    gui._call("managed_snapshot_load", generation=gui.generation, name=target["baseline"])
+    gui._call("managed_start", generation=gui.generation, display=display)
+    if addon:
+        gui._call("managed_addon_launch", generation=gui.generation, addon=addon)
+
+
+def explore(registry: Path, site: str, actions: list[str], screenshot: Path | None = None,
+            launch: str | None = None, settle_ms: int = 450) -> dict:
+    """Run a bounded GUI probe from a reviewed baseline and return observations."""
+    if len(actions) > 90 or any(action not in ACTIONS for action in actions):
+        raise ValueError("Use up to 90 fixed navigation, context-menu or info actions")
+    if not 250 <= settle_ms <= 2500:
+        raise ValueError("Use an exploration settle time between 250 and 2500 ms")
+    if screenshot is not None and (screenshot.exists() or screenshot.is_symlink()):
+        raise ValueError("Choose an unused screenshot path")
+    target = named_target(registry, site)
+    environment = target["environment"]
+    if launch and launch not in {item["id"] for item in environment["addons"]}:
+        raise ValueError("Only launch an add-on already in the approved environment")
+    with assigned_slot(registry, target, environment["generation"]) as gui:
+        restore_slot(gui, target, "1280x720")
+        verified = verify_live_environment(gui, environment)
+        start = gui.gui()
+        if launch:
+            gui._call("managed_addon_launch", generation=gui.generation, addon=launch)
+            before_launch = start
+            until = monotonic() + 12
+            while start == before_launch or not start["focus"]:
+                if monotonic() >= until:
+                    raise ValueError("Native GUI did not expose a focused surface after launch")
+                sleep(.25)
+                start = gui.gui()
+            sleep(.75)
+            start = gui.gui()
+        observations = []
+        for index, action in enumerate(actions, 1):
+            gui.navigate(action)
+            sleep(settle_ms / 1000)
+            observations.append({"index": index, "action": action, **gui.gui()})
+        if screenshot is not None:
+            gui.screen(screenshot)
+    return {"verified_environment": verified, "start": start, "actions": observations,
+            "screenshot": str(screenshot) if screenshot else None, "slot_released": True}

@@ -97,12 +97,23 @@ def main() -> int:
     capture_walk.add_argument("--seconds", required=True, type=int)
     environment_list = walk.add_parser("environments", help="List identities of approved isolated walkthrough slots")
     environment_list.add_argument("--registry", required=True, type=Path)
+    explore_walk = walk.add_parser("explore", help="Inspect a native Kodi baseline with bounded GUI inputs")
+    explore_walk.add_argument("site")
+    explore_walk.add_argument("inputs", nargs="*", help="Fixed navigation actions to observe in order")
+    explore_walk.add_argument("--registry", required=True, type=Path)
+    explore_walk.add_argument("--screenshot", type=Path, help="Unused file for native GUI evidence")
+    explore_walk.add_argument("--launch", help="Open an enabled add-on before observations")
+    explore_walk.add_argument("--settle-ms", type=int, default=450,
+                              help="Time between test inputs and observations for slower dialogs")
     run_walk = walk.add_parser("run", help="Prepare an approved isolated slot, capture and stop")
     run_walk.add_argument("manifest", type=Path)
     run_walk.add_argument("destination", type=Path)
     run_walk.add_argument("--registry", required=True, type=Path)
     run_walk.add_argument("--preset", choices=["demonstration", "hd-demonstration"], default="hd-demonstration")
     run_walk.add_argument("--seconds", type=int, default=120)
+    deliver_walk = walk.add_parser("deliver", help="Send checked walkthrough variants to the assigned private site")
+    deliver_walk.add_argument("take", type=Path)
+    deliver_walk.add_argument("--registry", required=True, type=Path)
     render_walk = walk.add_parser("render", help="Build a private review bundle")
     for parameter in ("manifest", "events", "receipt", "original", "destination"):
         render_walk.add_argument(parameter, type=Path)
@@ -183,9 +194,16 @@ def main() -> int:
             elif args.walk_action == "environments":
                 from .walkthrough_run import environments
                 result = environments(args.registry)
+            elif args.walk_action == "explore":
+                from .walkthrough_run import explore
+                result = explore(args.registry, args.site, args.inputs, args.screenshot,
+                                 args.launch, args.settle_ms)
             elif args.walk_action == "run":
                 from .walkthrough_run import run
                 result = run(args.manifest, args.registry, args.destination, args.preset, args.seconds)
+            elif args.walk_action == "deliver":
+                from .walkthrough_delivery import deliver
+                result = deliver(args.take, args.registry)
             else:
                 result = walks.render(args.manifest, args.events, args.receipt, args.original,
                                       args.destination, overlay=args.overlay)

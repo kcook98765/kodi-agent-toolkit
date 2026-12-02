@@ -53,15 +53,17 @@ class OpenCodeAgentBoundaryTests(unittest.TestCase):
             self.assertRegex(connection["url"], r"^\{env:[A-Z_]+\}$")
             self.assertRegex(connection["headers"]["Authorization"], r"^Bearer \{env:[A-Z_]+\}$")
 
-    def test_walkthrough_role_only_grants_its_managed_connection(self):
+    def test_walkthrough_role_only_allows_the_assigned_launcher(self):
         role = json.loads((EXAMPLES / "walkthrough.json").read_text())["agent"]["Kodi Walkthrough"]
         self.assertEqual(role["mode"], "primary")
         permission = role["permission"]
         self.assertEqual(permission["*"], "deny")
         self.assertEqual(permission["skill"]["kodi-walkthrough"], "allow")
-        native = {name for name, action in permission.items() if name.startswith("kodi_") and action == "allow"}
-        self.assertTrue(all(name.startswith("kodi_lab_walkthrough_managed_") for name in native))
-        for suffix in ("gui", "navigate", "status", "recording_start", "recording_stop", "release"):
-            self.assertIn("kodi_lab_walkthrough_managed_" + suffix, native)
-        for forbidden in ("snapshot_delete", "reset", "credential_apply", "recording_delete"):
-            self.assertNotIn("kodi_lab_walkthrough_managed_" + forbidden, native)
+        self.assertFalse(any(name.startswith("kodi_") for name in permission))
+        self.assertEqual(permission["bash"], {
+            "*": "deny",
+            "kodi-toolkit walkthrough environments": "allow",
+            "kodi-toolkit walkthrough explore *": "allow",
+            "kodi-toolkit walkthrough run *": "allow",
+            "kodi-toolkit walkthrough deliver *": "allow",
+        })

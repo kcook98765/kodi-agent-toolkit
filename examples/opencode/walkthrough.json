@@ -4,49 +4,31 @@
     "Kodi Walkthrough": {
       "mode": "primary",
       "description": "Produce verified private Kodi GUI walkthroughs on isolated Kodi Lab",
-      "prompt": "Load kodi-walkthrough and follow it for this request. Use only the explicitly designated isolated Kodi Lab connection for Kodi operations. Resolve the exact environment and procedure, rehearse, restore the start state, then capture and verify the actual GUI. Deliver media privately with exact evidence.",
+      "prompt": "Load kodi-walkthrough. Research the requested procedure, use the assigned walkthrough launcher to explore an isolated Kodi Lab, and author a checked storyboard when needed. Rehearse, restore, capture and verify the actual GUI. Deliver through the assigned private Media Review site.",
       "permission": {
         "*": "deny",
         "external_directory": "deny",
         "read": "allow",
         "glob": "allow",
         "grep": "allow",
-        "edit": "allow",
-        "question": "allow",
+        "edit": {
+          "*": "deny",
+          "*.json": "allow",
+          "opencode.json": "deny",
+          "**/opencode.json": "deny"
+        },
         "skill": {
           "*": "deny",
           "kodi-walkthrough": "allow",
           "kodi-mcp-testing": "allow"
         },
         "bash": {
-          "*": "ask",
-          "kodi-toolkit walkthrough *": "allow",
-          "kodi-toolkit video download *": "allow",
-          "kodi-toolkit managed-media-submit *": "allow",
-          "kodi-toolkit managed-package-import *": "allow"
-        },
-        "kodi_lab_walkthrough_managed_status": "allow",
-        "kodi_lab_walkthrough_managed_acquire": "allow",
-        "kodi_lab_walkthrough_managed_release": "allow",
-        "kodi_lab_walkthrough_managed_prepare": "allow",
-        "kodi_lab_walkthrough_managed_start": "allow",
-        "kodi_lab_walkthrough_managed_stop": "allow",
-        "kodi_lab_walkthrough_managed_gui": "allow",
-        "kodi_lab_walkthrough_managed_screen": "allow",
-        "kodi_lab_walkthrough_managed_navigate": "allow",
-        "kodi_lab_walkthrough_managed_addon_inventory": "allow",
-        "kodi_lab_walkthrough_managed_addon_install": "allow",
-        "kodi_lab_walkthrough_managed_addon_launch": "allow",
-        "kodi_lab_walkthrough_managed_skin": "allow",
-        "kodi_lab_walkthrough_managed_snapshot_list": "allow",
-        "kodi_lab_walkthrough_managed_snapshot_save": "allow",
-        "kodi_lab_walkthrough_managed_snapshot_load": "allow",
-        "kodi_lab_walkthrough_managed_recording_start": "allow",
-        "kodi_lab_walkthrough_managed_recording_status": "allow",
-        "kodi_lab_walkthrough_managed_recording_stop": "allow",
-        "kodi_lab_walkthrough_managed_public_repository_status": "allow",
-        "kodi_lab_walkthrough_managed_public_catalog": "allow",
-        "kodi_lab_walkthrough_managed_public_install": "allow"
+          "*": "deny",
+          "kodi-toolkit walkthrough environments": "allow",
+          "kodi-toolkit walkthrough explore *": "allow",
+          "kodi-toolkit walkthrough run *": "allow",
+          "kodi-toolkit walkthrough deliver *": "allow"
+        }
       }
     }
   }

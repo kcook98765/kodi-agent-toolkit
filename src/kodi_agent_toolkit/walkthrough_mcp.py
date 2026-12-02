@@ -1,5 +1,6 @@
 """Fixed managed GUI adapter for deterministic local walkthrough replay."""
 
+import base64
 import http.client
 import json
 from pathlib import Path
@@ -33,7 +34,8 @@ class ManagedGui:
                         "Accept": "application/json, text/event-stream", "Connection": "close"}
         self.request_id = 0
 
-    def _rpc(self, method: str, params: dict, *, notification: bool = False) -> dict:
+    def _rpc(self, method: str, params: dict, *, notification: bool = False,
+             limit: int = MAX_REPLY) -> dict:
         self.request_id += 1
         payload = {"jsonrpc": "2.0", "method": method, "params": params}
         if not notification:
@@ -48,15 +50,15 @@ class ManagedGui:
                 response.read(MAX_REPLY + 1)
                 return {}
             if response.getheader("Content-Type", "").startswith("application/json"):
-                data = self._parse(response.read(MAX_REPLY + 1))
+                data = self._parse(response.read(limit + 1), limit)
                 if data.get("id") == self.request_id and isinstance(data.get("result"), dict):
                     return data["result"]
             else:
-                remaining = MAX_REPLY
+                remaining = limit
                 while remaining > 0 and (line := response.readline(remaining + 1)):
                     remaining -= len(line)
                     if remaining >= 0 and line.startswith(b"data: "):
-                        data = self._parse(line[6:])
+                        data = self._parse(line[6:], limit)
                         if data.get("id") == self.request_id:
                             if isinstance(data.get("result"), dict):
                                 return data["result"]
@@ -64,8 +66,8 @@ class ManagedGui:
         raise ValueError(f"Lab MCP did not return a valid result for {method}")
 
     @staticmethod
-    def _parse(payload: bytes) -> dict:
-        if len(payload) > MAX_REPLY:
+    def _parse(payload: bytes, limit: int) -> dict:
+        if len(payload) > limit:
             raise ValueError("Lab MCP response exceeded its size limit")
         return json.loads(payload)
 
@@ -93,43 +95,58 @@ class ManagedGui:
     def navigate(self, action: str) -> None:
         self._call("managed_navigate", generation=self.generation, action=action)
 
+    def screen(self, destination: Path) -> None:
+        result = self._rpc("tools/call", {"name": "managed_screen",
+                           "arguments": {"generation": self.generation}}, limit=12 * 1024**2)
+        items = result.get("content", [])
+        if result.get("isError") or len(items) != 1 or items[0].get("mimeType") != "image/png":
+            raise ValueError("The assigned Lab did not return a native GUI screenshot")
+        png = base64.b64decode(items[0]["data"], validate=True)
+        if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError("Expected a native PNG snapshot")
+        with video.private_output(destination) as (stream, _):
+            stream.write(png)
+
     def recording_status(self, recording: str) -> dict:
         return self._call("managed_recording_status", recording=recording)
 
 
 def verify_environment(manifest: Path, endpoint: str, token_file: Path) -> dict:
     """Check the live environment identities that managed MCP can attest."""
-    plan = validate(video.read_plan(manifest))
-    environment = plan["environment"]
-    generation = environment["generation"]
-    gui = ManagedGui(endpoint, token_file, generation)
+    environment = validate(video.read_plan(manifest))["environment"]
+    gui = ManagedGui(endpoint, token_file, environment["generation"])
     try:
         gui.connect()
-        status = gui._call("managed_status", generation=generation)
-        if status.get("state") != "ready" or status.get("generation") != generation:
-            raise ValueError("The requested managed generation is not ready")
-        version = status.get("bridge", {}).get("kodi_version")
-        if version != environment["kodi_version"]:
-            raise ValueError("Native Kodi version differs from the resolved manifest")
-        if gui.gui()["skin"] != environment["skin"]["id"]:
-            raise ValueError("Active Kodi skin differs from the resolved manifest")
-        rows = gui._call("managed_addon_inventory", generation=generation)
-        inventory = {row["addonid"]: row for row in rows}
-        packages = []
-        for item in [environment["skin"], *environment["addons"]]:
-            row = inventory.get(item["id"], {})
-            if row.get("version") != item["version"] or row.get("enabled") is not True:
-                raise ValueError(f"Verify the exact enabled version of {item['id']}")
-            packages.append({"id": item["id"], "version": row["version"]})
-        library = status.get("sample_library") or {}
-        if "library_pack" in environment and (
-            library.get("pack") != environment["library_pack"] or library.get("state") != "mounted"
-        ):
-            raise ValueError("The requested built-in sample library is not mounted")
-        return {"generation": generation, "kodi_version": version, "packages": packages,
-                "sample_pack": library.get("pack")}
+        return verify_live_environment(gui, environment)
     finally:
         gui.connection.close()
+
+
+def verify_live_environment(gui: ManagedGui, environment: dict) -> dict:
+    generation = environment["generation"]
+    status = gui._call("managed_status", generation=generation)
+    if status.get("state") != "ready" or status.get("generation") != generation:
+        raise ValueError("The requested managed generation is not ready")
+    version = status.get("bridge", {}).get("kodi_version")
+    if version != environment["kodi_version"]:
+        raise ValueError("Native Kodi version differs from the resolved manifest")
+    if gui.gui()["skin"] != environment["skin"]["id"]:
+        raise ValueError("Active Kodi skin differs from the resolved manifest")
+    rows = gui._call("managed_addon_inventory", generation=generation)
+    inventory = {row["addonid"]: row for row in rows}
+    packages = []
+    for item in [environment["skin"], *environment["addons"]]:
+        row = inventory.get(item["id"], {})
+        if row.get("version") != item["version"] or row.get("enabled") is not True:
+            raise ValueError(f"Verify the exact enabled version of {item['id']}")
+        packages.append({"id": item["id"], "version": row["version"]})
+    library = status.get("sample_library") or {}
+    if "library_pack" in environment and (
+        library.get("pack") != environment["library_pack"] or library.get("state") != "mounted"
+    ):
+        raise ValueError("The requested built-in sample library is not mounted")
+    return {"generation": generation, "kodi_version": version, "packages": packages,
+            "sample_pack": library.get("pack")}
 
 
 def replay_mcp(manifest: Path, endpoint: str, token_file: Path, *, receipt: Path | None = None,
