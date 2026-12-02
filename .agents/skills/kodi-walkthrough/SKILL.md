@@ -42,9 +42,10 @@ so give exploration and capture a shell timeout of at least 240 seconds.
    and releases. Check the exported manifest and result image. Correct
    a failed observation using native exploration and retry in a new folder.
 5. Run `kodi-toolkit walkthrough deliver OUT --registry PATH` after checking
-   the native outcome and the recording for sensitive content. Return the
-   two private URLs from its receipt and the project paths for SRT and
-   WebVTT. Use the file reader if more information is needed.
+   the native outcome and the recording for sensitive content. Delivery
+   checks decode, seeking and integrity before submitting both variants.
+   Return the two private URLs from its receipt and the project paths for
+   SRT and WebVTT. Use the file reader if more information is needed.
 
 For each important selection, use an `id`, `instruction`, `caption`,
 `actions` containing the preceding navigation, `before` for the focused

@@ -61,11 +61,12 @@ class AutonomyTests(unittest.TestCase):
             manifest = bundle / "walkthrough.json"
             manifest.write_text(json.dumps(doc), encoding="utf-8")
             with (
-                patch("kodi_agent_toolkit.walkthrough_delivery._decode"),
+                patch("kodi_agent_toolkit.walkthrough_delivery._verify_copy", return_value=[2, 5, 8]),
                 patch("kodi_agent_toolkit.walkthrough_delivery.submit_media", return_value={"review_url": "private"}) as post,
             ):
                 result = deliver(bundle.parent, registry)
                 self.assertEqual(set(result["review"]), {"original", "captioned"})
+                self.assertEqual(result["verification"]["seek_ms"]["captioned"], [2, 5, 8])
                 self.assertEqual(post.call_args_list[0].args[1:],
                                  ("http://localhost:7000/mcp", root / "review-token"))
                 self.assertEqual([c.kwargs["expected_sha256"] for c in post.call_args_list],
