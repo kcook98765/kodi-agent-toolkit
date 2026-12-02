@@ -157,7 +157,11 @@ def _execute(job: Path, registry: Path, request: dict, stage: Callable[[str], No
         stage("processing")
         from .walkthrough_archive import publish_if_configured
 
-        return publish_if_configured(take, registry, recover(take, registry))
+        from .walkthrough_bundle import REVIEW
+
+        already_complete = (take / REVIEW).is_file()
+        result = recover(take, registry)
+        return result if already_complete else publish_if_configured(take, registry, result)
     from .walkthrough_delivery import deliver
 
     stage("delivering")
