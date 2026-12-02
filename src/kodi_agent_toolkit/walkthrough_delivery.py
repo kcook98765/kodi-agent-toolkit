@@ -42,6 +42,23 @@ def _verify_issuer(manifest: dict, receipt: dict, registry: Path) -> None:
         gui.connection.close()
 
 
+def _previous_original(take: Path, identity: dict, digest: str) -> dict | None:
+    saved = take / ".previous-original-review.json"
+    if not saved.is_file():
+        return None
+    previous = video.read_plan(saved)
+    if any(previous.get(key) != identity[key] for key in ("capture_receipt_sha256", "destination", "web_origin")):
+        return None
+    link = previous.get("review", {}).get("original", {})
+    identifier = link.get("id", "")
+    origin = identity["web_origin"] or identity["destination"].removesuffix("/mcp")
+    if (isinstance(identifier, str) and video.ID_PATTERN.fullmatch(identifier)
+            and link.get("sha256") == digest
+            and link.get("review_url") == f"{origin.rstrip('/')}/media-review/{identifier}"):
+        return link
+    return None
+
+
 def deliver(take: Path, registry: Path) -> dict:
     config = video.read_plan(registry)
     review = config.get("private_review")
@@ -102,6 +119,10 @@ def deliver(take: Path, registry: Path) -> dict:
                 continue
             if pending.exists():
                 raise ValueError("An upload outcome is unknown. Ask the review operator to reconcile it before retrying")
+            if label == "original" and (original := _previous_original(take, identity, hashed)) is not None:
+                links[label] = original
+                _write_json(progress, {"identity": case, "link": original})
+                continue
             _write_json(pending, case)
             links[label] = submit_media(
                 variant, review["endpoint"], registry.parent / review["token_file"],

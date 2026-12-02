@@ -326,6 +326,11 @@ video variants. The native original stays in place. Interrupted takes without
 the complete timing log can be archived as partial and still provide a
 storyboard for a new take.
 
+When reprocessing directly from a previously delivered local take, the retained
+private receipt lets delivery reuse the original asset on the same site. Portable
+archives carry opaque identifiers, so a restored archive cannot authorize reuse
+or restore of a server asset on its own.
+
 ```sh
 kodi-toolkit walkthrough bundle reprocess walkthrough-r1 revision-captions \
   --storyboard captions-edited.json --original /private/original.mp4

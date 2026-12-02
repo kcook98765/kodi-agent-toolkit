@@ -302,6 +302,10 @@ def reprocess(source: Path, storyboard: Path, destination: Path, *, original: Pa
         for name in inputs:
             if (source / name).is_file():
                 shutil.copyfile(source / name, root / name)
+        local_receipt = next((source / name for name in ("private-review.json", ".previous-original-review.json")
+                              if (source / name).is_file() and not (source / name).is_symlink()), None)
+        if local_receipt is not None:
+            _write_json(root / ".previous-original-review.json", video.read_plan(local_receipt))
         (root / PLAN).write_bytes(raw)
         shutil.copyfile(recorded if recorded.is_file() else source / PLAN, root / RECORDED_PLAN)
         _write_json(root / "revision.json", {"previous_storyboard_sha256": _hash(source / PLAN),

@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from kodi_agent_toolkit import walkthrough_jobs as jobs
 from kodi_agent_toolkit.walkthrough import _timeline
-from kodi_agent_toolkit.walkthrough_delivery import deliver
+from kodi_agent_toolkit.walkthrough_delivery import _previous_original, deliver
 from kodi_agent_toolkit.walkthrough_install import edit_rules
 from kodi_agent_toolkit.walkthrough_mcp import collect_capture
 
@@ -103,6 +103,19 @@ class ReliabilityTests(unittest.TestCase):
                 self.assertEqual(upload.call_count, 2)
             self.assertTrue((root / ".delivery-original.json").is_file())
             self.assertFalse((root / "private-review.json").exists())
+
+    def test_revision_reuses_the_original_only_from_the_same_private_recipient(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            identity = {"capture_receipt_sha256": "a" * 64, "destination": "https://review.example/mcp",
+                        "web_origin": "https://review.example"}
+            digest = "b" * 64
+            link = {"id": "c" * 32, "sha256": digest, "review_url": f"https://review.example/media-review/{'c' * 32}"}
+            original = root / ".previous-original-review.json"
+            original.write_text(json.dumps({**identity, "review": {"original": link}}))
+            self.assertEqual(_previous_original(root, identity, digest), link)
+            self.assertIsNone(_previous_original(root, {**identity, "destination": "https://elsewhere.example/mcp"}, digest))
+            self.assertIsNone(_previous_original(root, identity, "d" * 64))
 
     @unittest.skipUnless(shutil.which("node"), "Node is required to check the OpenCode editor guard")
     def test_editor_guard_rejects_move_link_config_and_external_files(self):
