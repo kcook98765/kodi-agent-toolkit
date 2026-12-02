@@ -217,6 +217,7 @@ def save(source: Path, destination: Path, *, include_video: bool = False,
                 if label in {"original", "captioned"} and video.ID_PATTERN.fullmatch(item["id"])
                 and video.SHA256_PATTERN.fullmatch(item["sha256"])
             }
+            _review_associations(root, state, index["media_review_assets"])
     with video.private_output(destination) as (output, _), ZipFile(output, "w") as archive:
         for name, item in sorted(files.items()):
             data = item if isinstance(item, bytes) else _read(item, _limit(name))
@@ -247,7 +248,13 @@ def load(source: Path, destination: Path) -> dict:
                         or info.flag_bits & 1):
                     raise ValueError("Walkthrough bundle members must be bounded regular files")
             index = json.loads(archive.read("bundle.json"))
-            if index.get("schema") != SCHEMA or set(index["files"]) != names - {"bundle.json"}:
+            required = {"schema", "workflow_version", "state", "storyboard_sha256",
+                        "previous_storyboard_sha256", "native_sha256", "files"}
+            _private_fields(index)
+            if (not isinstance(index, dict) or not required <= index.keys()
+                    or index.keys() - required - {"media_review_assets"}
+                    or index["schema"] != SCHEMA or set(index["files"]) != names - {"bundle.json"}
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}", index["workflow_version"])):
                 raise ValueError("Unsupported walkthrough bundle inventory")
             root = Path(temporary) / "bundle"
             root.mkdir(mode=0o700)
@@ -270,10 +277,25 @@ def load(source: Path, destination: Path) -> dict:
                     or (previous is not None and not video.SHA256_PATTERN.fullmatch(previous))
                     or (revision_parent is not None and revision_parent != previous)):
                 raise ValueError("Bundle does not match its declared storyboard or capture state")
+            if "media_review_assets" in index:
+                _review_associations(root, state, index["media_review_assets"])
             root.rename(destination)
             return index
     except (BadZipFile, KeyError, TypeError, AttributeError) as error:
         raise ValueError("Invalid walkthrough bundle") from error
+
+
+def _review_associations(root: Path, state: str, entries: dict) -> None:
+    variants = {"original": "clean.mp4", "captioned": "captioned.mp4"}
+    if state != "complete" or not isinstance(entries, dict) or entries.keys() - variants.keys():
+        raise ValueError("Media Review references require a complete verified review")
+    summary = video.read_plan(root / REVIEW, limit=EVIDENCE_BYTES)
+    assets = {row["file"]: row["sha256"] for row in summary["assets"]}
+    for label, item in entries.items():
+        if (not isinstance(item, dict) or item.keys() != {"id", "sha256"}
+                or not video.ID_PATTERN.fullmatch(item["id"])
+                or item["sha256"] != assets[variants[label]]):
+            raise ValueError("Media Review reference differs from the verified variant")
 
 
 def reprocess(source: Path, storyboard: Path, destination: Path, *, original: Path | None = None,

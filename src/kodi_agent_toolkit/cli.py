@@ -72,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     walk_install.add_argument("project", type=Path)
     walk_install.add_argument("--registry", required=True, type=Path)
     walk_install.add_argument("--source", required=True, type=Path, help="Matching released Toolkit checkout")
+    walk_install.add_argument("--replace", action="store_true", help="Replace an idle dedicated project's installation")
     bundle = walk.add_parser("bundle", help="Save, load or revise a reusable walkthrough")
     bundle_actions = bundle.add_subparsers(dest="bundle_action", required=True)
     bundle_save = bundle_actions.add_parser("save", help="Archive a private take or storyboard")
@@ -194,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
 
             if args.walk_action == "install":
                 from .walkthrough_install import install
-                result = install(args.project, args.registry, args.source)
+                result = install(args.project, args.registry, args.source, replace=args.replace)
             elif args.walk_action == "bundle":
                 from . import walkthrough_bundle as bundle
                 if args.bundle_action == "save":

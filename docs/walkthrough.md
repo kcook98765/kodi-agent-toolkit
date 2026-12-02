@@ -38,8 +38,16 @@ in the project if network research is disabled.
 Add the project in OpenCode Web, select **Kodi Walkthrough**, and use the authorized
 provider already available to the operator. Run the launcher’s `environments`
 command. Test creating, reading and updating an unused storyboard through the
-selected editor before a significant recording. An existing project may need an
-operator-approved idle instance refresh to load a changed configuration.
+selected editor before a significant recording.
+
+To upgrade an existing dedicated Walkthroughs project, wait for its sessions,
+pending tool requests and jobs to finish. Run the same install command with
+`--replace`. The installer preserves the directory and exact project-local file
+denies, saves the previous role and guide in the private operator directory,
+and generates a new launcher and scoped role. Mixed project settings require
+operator review. Refresh only the idle project instance and check the generated
+role before retiring the previous launcher. Use the returned `previous_install`
+directory to restore the prior role and guide if acceptance fails.
 
 ## Resolve an isolated environment
 

@@ -75,6 +75,26 @@ class WalkthroughBundleTests(unittest.TestCase):
                 bundle.save(storyboard, archive, include_video=True)
             self.assertFalse(archive.exists())
 
+    def test_load_rejects_private_index_fields_and_unbound_review_assets(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            plan = root / "storyboard.json"
+            plan.write_text(json.dumps(sample()))
+            archive = root / "source.zip"
+            index = bundle.save(plan, archive)
+            variants = [({"endpoint": "private-site"}, "private connection"),
+                        ({"other": True}, "inventory"),
+                        ({"media_review_assets": {"original": {"id": "a" * 32, "sha256": "b" * 64}}},
+                         "complete verified review")]
+            for number, (extra, message) in enumerate(variants):
+                changed = root / f"changed-{number}.zip"
+                with ZipFile(archive) as source, ZipFile(changed, "w") as out:
+                    for name in source.namelist():
+                        out.writestr(name, json.dumps(index | extra) if name == "bundle.json" else source.read(name))
+                with self.assertRaisesRegex(ValueError, message):
+                    bundle.load(changed, root / "destination")
+                self.assertFalse((root / "destination").exists())
+
     def test_caption_changes_preserve_the_execution_identity(self):
         plan = sample()
         edited = json.loads(json.dumps(plan))
