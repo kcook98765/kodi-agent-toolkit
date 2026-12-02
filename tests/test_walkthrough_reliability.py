@@ -140,3 +140,26 @@ class ReliabilityTests(unittest.TestCase):
                 await assert.rejects(edit('*** Update File: owned.json\n*** Move to: opencode.json\n@@\n+{}'))
                 await assert.rejects(edit('*** Delete File: owned.json'))
                 """, guard.as_uri(), str(project)], check=True, timeout=15)
+
+    def test_recover_does_not_repeat_automatic_export_of_existing_take(self):
+        from kodi_agent_toolkit.walkthrough_jobs import _execute
+
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            take = root / "take"
+            review = take / "review"
+            review.mkdir(parents=True)
+            manifest = review / "walkthrough.json"
+            registry = root / "sites.json"
+            request = {"operation": "recover", "take": str(take)}
+            completed = {"state": "complete"}
+            with (
+                patch("kodi_agent_toolkit.walkthrough_run.recover", return_value=completed),
+                patch("kodi_agent_toolkit.walkthrough_archive.publish_if_configured") as export,
+            ):
+                _execute(root, registry, request, lambda _: None)
+                export.assert_called_once_with(take, registry, completed)
+                export.reset_mock()
+                manifest.touch()
+                self.assertEqual(_execute(root, registry, request, lambda _: None), completed)
+                export.assert_not_called()
