@@ -47,8 +47,21 @@ class OpenCodeAgentBoundaryTests(unittest.TestCase):
 
     def test_connections_default_disabled_with_private_substitution(self):
         connections = json.loads((EXAMPLES / "connections.example.json").read_text())["mcp"]
-        self.assertEqual(set(connections), {"kodi_lab", "kodi_lab_dev", "kodi_lab_external_dev"})
+        self.assertEqual(set(connections), {"kodi_lab", "kodi_lab_dev", "kodi_lab_external_dev", "kodi_lab_walkthrough"})
         for connection in connections.values():
             self.assertIs(connection["enabled"], False)
             self.assertRegex(connection["url"], r"^\{env:[A-Z_]+\}$")
             self.assertRegex(connection["headers"]["Authorization"], r"^Bearer \{env:[A-Z_]+\}$")
+
+    def test_walkthrough_role_only_grants_its_managed_connection(self):
+        role = json.loads((EXAMPLES / "walkthrough.json").read_text())["agent"]["Kodi Walkthrough"]
+        self.assertEqual(role["mode"], "primary")
+        permission = role["permission"]
+        self.assertEqual(permission["*"], "deny")
+        self.assertEqual(permission["skill"]["kodi-walkthrough"], "allow")
+        native = {name for name, action in permission.items() if name.startswith("kodi_") and action == "allow"}
+        self.assertTrue(all(name.startswith("kodi_lab_walkthrough_managed_") for name in native))
+        for suffix in ("gui", "navigate", "status", "recording_start", "recording_stop", "release"):
+            self.assertIn("kodi_lab_walkthrough_managed_" + suffix, native)
+        for forbidden in ("snapshot_delete", "reset", "credential_apply", "recording_delete"):
+            self.assertNotIn("kodi_lab_walkthrough_managed_" + forbidden, native)

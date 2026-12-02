@@ -1,0 +1,106 @@
+# Produce a Kodi walkthrough
+
+Select **Kodi Walkthrough** in OpenCode and describe the outcome. A compatible
+agent can instead load the portable [kodi-walkthrough skill](../.agents/skills/kodi-walkthrough/SKILL.md).
+
+- “Show me how to create and edit a Smart Playlist using stock Estuary on Omega.”
+- “Make a beginner-friendly walkthrough of the new widget workflow using Aura and Realistic Small.”
+- “Demonstrate adding a movie tile in the latest qualified Tessera Hub on Estuary.”
+- “Use my saved showcase baseline. Show the release feature in two minutes with Spanish captions.”
+
+## Install once
+
+Install the [Toolkit CLI](installation.md), FFmpeg with ffprobe, libx264 and
+libass, and a font covering the caption language. Add the
+[primary role](../examples/opencode/walkthrough.json) to the user's OpenCode
+configuration. Add the Toolkit skill root through `skills.paths`, or copy
+the skill and its referenced managed-Lab skill together. Keep the guide and
+example accessible from that installation. OpenCode uses the JSON agent key
+as its selectable name. [OpenCode agents](https://opencode.ai/docs/agents/)
+
+Set up an authorized isolated Kodi Lab site or working slot for this role.
+Add the disabled `kodi_lab_walkthrough` example from the
+[connection template](../examples/opencode/connections.example.json), set the
+site's exact URL and private credential, then enable it for that scope. Use
+the existing Lab-approved access mechanism. Ensure the agent can run the trusted
+Toolkit CLI and write in the selected private project. Configure a separate
+authorized Media Review endpoint if the site is cleared at the end of the job.
+Keep provider settings and credentials in private configuration.
+
+For a fresh project, check `opencode debug agent "Kodi Walkthrough"`,
+`opencode debug skill` and the authenticated Lab catalog. Verify native
+tool calls and role selection in a real session. Existing OpenCode project
+instances may cache the earlier config.
+
+## Resolve an isolated environment
+
+| Mode | Preparation |
+| --- | --- |
+| Stock | Confirm native Kodi and Estuary identities. Select a blank library or a supported sample pack for the procedure. |
+| Saved | Resolve the exact name, credential scope and compatible pinned runtime. Restore into the assigned disposable working slot. Preserve the source snapshot. If it belongs to a different site or credential and there is no supported transfer, report that boundary. |
+| Custom | Resolve the exact native repository catalog, package release and dependencies. For an explicitly requested ZIP, verify and admit its digest, then use Lab's native repository installation. Check enabled IDs, versions and the active skin. |
+
+A saved snapshot loads over the addressed working profile. Confirm isolation
+and stop that runtime first. Review the snapshot quota before saving a
+reusable baseline. Kodi Lab sample-pack selection and cross-site provisioning
+may require an operator-prepared site. Use the installed capabilities and
+server-side permissions. An operator approves the private dependency catalog.
+A managed public-repository test profile cannot record. Use the verified
+package provenance from that lane when preparing an isolated recording slot.
+[Managed workflow](../.agents/skills/kodi-mcp-testing/references/managed-agent-workflow.md)
+
+## Manifest version 1
+
+The input is UTF-8 JSON using `schema: "kodi-toolkit-walkthrough-v1"`.
+The [example](../examples/walkthrough/estuary-settings.json) is a storyboard
+template. Replace its illustrative identity fields with native observations.
+
+| Field | Contents |
+| --- | --- |
+| `request`, `audience`, `title`, `description`, `caption_language` | Plain text, including a language tag such as `en` or `es`. Optional presentation and target duration document user preferences. |
+| `environment` | `mode`, `generation`, exact `kodi_version`, immutable `runtime`, `library`, `skin`, `addons` and `baseline` in saved mode. Each package records `id`, `version`, `source` and optional `sha256`. Record requested and resolved settings, package release channel, library digest, quality and retention as applicable. |
+| `start` | Verified GUI identity using any combination of `window`, `focus` and `skin`. Match the exact native labels. |
+| `steps[]` | Unique `id`, written `instruction` and an `expect` observation using the same fields. Optional `actions` are fixed Kodi remote directions, `select`, `back`, `home`, `context_menu` or `info`. Use `[]` for an observation without input and omit `actions` for a manually driven step. Optional `hold_ms`, `caption`, `caption_ms` (defaults to 4000 ms, always at least 1000 ms) and `chapter`. |
+| Recording event log | `recording`, `started_at`, `generation`, `incarnation`, and ordered `events[]` with `id`, actual `ms` from the first frame, and matching `observed` fields. The finalized Lab receipt supplies source geometry, cadence, checksum, duration and timing. |
+| Generated `walkthrough.json` | Resolved plan, actual checkpoints and chapters, source and input provenance, asset checksums and automated verification. Record visual review, seeking and native procedure verification in the review notes. |
+
+Store approved source identifiers and harmless test text. Keep passwords,
+tokens, account data and private stream or endpoints out of retained media,
+manifests and public source.
+
+## Rehearse, capture and render
+
+1. Validate the plan. With the isolated slot owned and ready, rehearse every
+   step against the actual Kodi GUI. Observe the actual result, restore the
+   start state and confirm its identity. An all-direction sequence supports
+   the replay command below. Use actual interactive GUI controls for other steps.
+2. Start a continuous recording with a preset supported by the current Lab.
+   Obtain recording status with its first-frame `started_at`. Run checked replay
+   with `--receipt active.json --events events.json`, or log verified checkpoints
+   as you perform them. Stop at a failure and restart only from the correct state.
+3. Stop the take and export the finalized original using its issuing credential
+   and checksum. Compare the rendered variants with the native GUI at the
+   logged cue times. Use the finished video player to test seeking and playback.
+
+```sh
+kodi-toolkit walkthrough validate plan.json
+kodi-toolkit walkthrough replay plan.json --url "$WALKTHROUGH_MCP" --token-file "$WALKTHROUGH_TOKEN_FILE"
+kodi-toolkit walkthrough checkpoint plan.json active.json events.json settings --window Settings
+kodi-toolkit walkthrough render plan.json events.json finalized.json original.mp4 review
+```
+
+The CLI derives SRT and WebVTT from the same verified timeline as the
+burned-in variant. Captions default to a band below the GUI. Use `--overlay`
+when there is safe room over the picture, including when the review site
+requires a 1080-line canvas. The clean copy is byte-identical
+to the original. Captions can be revised by rendering the same log and
+recording to a fresh destination. A new runtime, skin or locale warrants a
+fresh rehearsal and plan.
+
+Use `kodi-toolkit managed-media-submit` from the authorized review connection
+for selected MP4s and PNGs. Deliver SRT, VTT, procedure, chapters, description,
+and the reviewed manifest from the access-controlled project directory.
+Where the installed Media Review accepts video and images only, selectable
+subtitles work by loading the local sidecar in a compatible player. Check the
+exact review capacity and anonymous access policy before sending links.
+[Audiovisual tools](recording.md) · [Private review](media.md)

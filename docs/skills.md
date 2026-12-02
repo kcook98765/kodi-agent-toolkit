@@ -41,3 +41,5 @@ The `kodi-addon-demonstration` and `kodi-development-recording` directories
 use this same installation mechanism. Both use the managed Lab recording
 tools and local Toolkit video commands. See the [recording guide](recording.md)
 for prerequisites, privacy boundaries and example prompts.
+
+For captioned walkthroughs on disposable Kodi, use [kodi-walkthrough](walkthrough.md).

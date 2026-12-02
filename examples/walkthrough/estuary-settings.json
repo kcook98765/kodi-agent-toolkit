@@ -1,0 +1,39 @@
+{
+  "schema": "kodi-toolkit-walkthrough-v1",
+  "request": "Show beginners where Kodi's system settings are.",
+  "audience": "New Kodi users",
+  "title": "Find system settings in Kodi",
+  "description": "Open Kodi Settings and find the System category in stock Estuary.",
+  "caption_language": "en",
+  "presentation": "beginner",
+  "environment": {
+    "mode": "stock",
+    "generation": "omega",
+    "kodi_version": "21.3",
+    "runtime": "Operator-qualified Omega image; replace with the verified revision before capture",
+    "skin": {"id": "skin.estuary", "version": "Read from native inventory", "source": "Built into the resolved Kodi runtime"},
+    "addons": [],
+    "library": "empty",
+    "initial_configuration": "Default Estuary home and English labels",
+    "recording_quality": "hd-demonstration",
+    "retention": "temporary working profile"
+  },
+  "start": {"window": "Home", "skin": "skin.estuary"},
+  "steps": [
+    {
+      "id": "settings",
+      "instruction": "On Home choose the Settings gear.",
+      "expect": {"window": "Settings"},
+      "hold_ms": 4000,
+      "caption": "Open Settings using the gear on the Kodi home screen.",
+      "chapter": "Open Settings"
+    },
+    {
+      "id": "system",
+      "instruction": "Highlight System on the bottom row.",
+      "expect": {"window": "Settings", "focus": "System"},
+      "hold_ms": 4500,
+      "caption": "System contains display, sound, input and add-on security settings."
+    }
+  ]
+}

@@ -66,6 +66,28 @@ def main() -> int:
     produce = actions.add_parser("produce", help="Render a private media package")
     produce.add_argument("manifest", type=Path, help="Local composition plan with receipts for Lab exports")
     produce.add_argument("destination", type=Path, help="New private output directory")
+    walkthrough = sub.add_parser("walkthrough", help="Check and render a native Kodi walkthrough")
+    walk = walkthrough.add_subparsers(dest="walk_action", required=True)
+    check = walk.add_parser("validate", help="Validate the storyboard and environment manifest")
+    check.add_argument("manifest", type=Path)
+    checkpoint = walk.add_parser("checkpoint", help="Timestamp a verified GUI observation")
+    checkpoint.add_argument("manifest", type=Path)
+    checkpoint.add_argument("receipt", type=Path, help="Recording status containing its first-frame timestamp")
+    checkpoint.add_argument("events", type=Path)
+    checkpoint.add_argument("step")
+    checkpoint.add_argument("--window")
+    checkpoint.add_argument("--focus")
+    checkpoint.add_argument("--skin")
+    replay_walk = walk.add_parser("replay", help="Drive checked directions on an already owned isolated Lab")
+    replay_walk.add_argument("manifest", type=Path)
+    replay_walk.add_argument("--url", required=True)
+    replay_walk.add_argument("--token-file", type=Path, required=True)
+    replay_walk.add_argument("--receipt", type=Path)
+    replay_walk.add_argument("--events", type=Path)
+    render_walk = walk.add_parser("render", help="Build a private review bundle")
+    for parameter in ("manifest", "events", "receipt", "original", "destination"):
+        render_walk.add_argument(parameter, type=Path)
+    render_walk.add_argument("--overlay", action="store_true")
     discovery = sub.add_parser("discover")
     discovery.add_argument("directory", type=Path, nargs="?", default=Path("."))
     val = sub.add_parser("validate")
@@ -116,6 +138,26 @@ def main() -> int:
                 result = recordings.compose(args.manifest, args.destination,
                                             captions=args.captions)
             print(json.dumps(result, indent=2))
+            return 0
+        if args.command == "walkthrough":
+            from . import walkthrough as walks
+            from .video import read_plan
+
+            if args.walk_action == "validate":
+                result = walks.validate(read_plan(args.manifest))
+            elif args.walk_action == "checkpoint":
+                observed = {key: getattr(args, key) for key in ("window", "focus", "skin")
+                            if getattr(args, key) is not None}
+                result = walks.append_checkpoint(args.events, args.receipt, args.manifest,
+                                                 args.step, observed)
+            elif args.walk_action == "replay":
+                from .walkthrough_mcp import replay_mcp
+                result = replay_mcp(args.manifest, args.url, args.token_file,
+                                    receipt=args.receipt, events=args.events)
+            else:
+                result = walks.render(args.manifest, args.events, args.receipt, args.original,
+                                      args.destination, overlay=args.overlay)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
         if args.command == "managed-package-import":
             from .managed_package import admit_package
