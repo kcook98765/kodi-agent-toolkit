@@ -18,8 +18,12 @@ Create a plan from the requested procedure. Choose the exact stock, saved or
 custom environment and refer to its approved name with
 `"environment": {"site": "NAME"}`. Use `kodi-toolkit walkthrough run PLAN OUT --registry PATH`.
 Allow time for two launches, native capture and encoding. This command rehearses,
-restores, records, exports and releases the isolated slot. If an exact baseline is
-unavailable, explain which preparation is needed.
+restores, records, exports and releases the isolated slot. A successful exit
+confirms that environment verification, stop and release completed. Use the
+run output and the exported manifest for paths and completion status. Open
+the manifest with the file reader when more detail is needed. Environment
+verification requires an active runtime and belongs inside the run. If an
+exact baseline is unavailable, explain which preparation is needed.
 
 Use the standard preset when the user gives no presentation preference. Map “quick”
 or “concise” to `concise`, and “for a new user” or “step by step” to `beginner`.
