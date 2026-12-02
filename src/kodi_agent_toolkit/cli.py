@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kodi-toolkit")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("stub-lanes", help="Report the active interpreter and four Kodi stub lanes without installing anything")
@@ -141,7 +141,7 @@ def main() -> int:
     final.add_argument('--execution', type=Path)
     final.add_argument('--before', type=Path)
     final.add_argument('--markdown', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.command == "opencode-readiness":
             from .opencode_readiness import inspect

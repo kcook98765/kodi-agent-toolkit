@@ -1,10 +1,12 @@
 # Produce a Kodi walkthrough
 
-Select **Kodi Walkthrough** in OpenCode and describe the outcome. A compatible
+Open the configured **Walkthroughs** project in OpenCode Web, start a new
+session, select **Kodi Walkthrough**, and describe the outcome. A compatible
 agent can instead load the portable [kodi-walkthrough skill](../.agents/skills/kodi-walkthrough/SKILL.md).
 
 - “Show me how to create and edit a Smart Playlist using stock Estuary on Omega.”
-- “Make a beginner-friendly walkthrough of the new widget workflow using Aura and Realistic Small.”
+- “Make a detailed beginner walkthrough of the widget workflow using Aura on Omega with Realistic Small.”
+- “Make a concise demo of Tessera Hub with stock Estuary on Omega.”
 - “Demonstrate adding a movie tile in the latest qualified Tessera Hub on Estuary.”
 - “Use my saved showcase baseline. Show the release feature in two minutes with Spanish captions.”
 
@@ -12,20 +14,20 @@ agent can instead load the portable [kodi-walkthrough skill](../.agents/skills/k
 
 Install the [Toolkit CLI](installation.md), FFmpeg with ffprobe, libx264 and
 libass, and a font covering the caption language. Add the
-[primary role](../examples/opencode/walkthrough.json) to the user's OpenCode
-configuration. Add the Toolkit skill root through `skills.paths`, or copy
+[primary role](../examples/opencode/walkthrough.json) to a dedicated project
+configuration. Keep ordinary project configuration and default agent settings
+in place. Add the Toolkit skill root through `skills.paths`, or copy
 the skill and its referenced managed-Lab skill together. Keep the guide and
 example accessible from that installation. OpenCode uses the JSON agent key
 as its selectable name. [OpenCode agents](https://opencode.ai/docs/agents/)
 
 Set up an authorized isolated Kodi Lab site or working slot for this role.
-Add the disabled `kodi_lab_walkthrough` example from the
-[connection template](../examples/opencode/connections.example.json), set the
-site's exact URL and private credential, then enable it for that scope. Use
-the existing Lab-approved access mechanism. A role using the assigned-site
-commands below can leave that direct MCP connection disabled. Ensure the
-agent can run the trusted Toolkit CLI and write in the selected private
-project. Keep upstream release documentation readable in the project if
+Use the existing Lab-approved access mechanism. The assigned-site launcher
+supplies the connection. Disable inherited Lab MCP connections in this
+project if they would expose other sites. Allow the role to write storyboard
+JSON in its project root and read its take folders. Keep configuration, the
+launcher, and generated take files outside the role's edit permissions.
+Keep upstream release documentation readable in the project if
 network research is disabled. If the installed skill root is outside the
 project, allow read access to that specific directory in OpenCode.
 Keep provider settings and credentials in private configuration.
@@ -158,8 +160,9 @@ credentials in separate private token files. A registry is JSON with schema
 `kodi-toolkit-walkthrough-sites-v1` and a `targets` array. For each entry,
 set `name`, `isolated: true`, `endpoint`, `token_file` (relative to the
 registry), the approved private snapshot `baseline`, and the exact
-`environment` object from a checked manifest. Use one credential private
-to the assigned Lab. The site must already exist and its approved runtime,
+`environment` object from a checked manifest, and a `capacity_probe` command
+as an argument array with an absolute executable path. Use one credential
+private to the assigned Lab. The site must already exist and its approved runtime,
 library and dependency materials must be available.
 
 ```sh
@@ -182,6 +185,16 @@ registry and endpoint. After a crash, inspect the exact slot and process
 before clearing an abandoned lock. Requests with no exact approved
 environment still need operator preparation.
 
+Register a trusted, read-only capacity command per site. Its single JSON
+response contains `available` and `blocked`, using the site's live recording
+inventory. For example, `{"available": 2, "blocked": null}` permits a new
+take. `{"available": 0, "blocked": "managed_recording_artifact_limit"}`
+requires operator action. The launcher checks this before connecting to
+Kodi and again before starting the recorder. Lab still enforces quota,
+active recording and disk reserves on admission. If capacity is exhausted,
+the site operator can review it in **Storage & Maintenance**.
+[Lab recording capacity adapter](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-RECORDING.md#walkthrough-capacity-probes)
+
 For a novel procedure, obtain native window and focus observations using
 `explore SITE ACTION...`. Each call starts from the reviewed baseline and
 stops and releases on exit. Probe a short prefix, extend it with the next
@@ -196,6 +209,8 @@ object containing the assigned Kodi Lab MCP `endpoint`, its own private
 `token_file` path, and the owner-facing `web_origin`. The destination can
 be the recording site or a separate site. The trusted Toolkit process
 uses that site's submission credential and checks each returned digest.
+Before transfer it confirms the finalized native receipt with the issuing
+Lab, while that broker recording is within its retention window.
 The model receives the two private review URLs and the local companion
 paths. The native receipt and `private-review.json` preserve the link from
 source file to submitted copy. Existing Media Review authentication,
@@ -210,15 +225,20 @@ from the role's MCP tools. Start a fresh Web session in the configured
 project, choose **Kodi Walkthrough**, and describe the video. A procedure
 specific storyboard is optional.
 
-For example, put a launcher named `kodi-toolkit` on the agent's PATH and
-forward the four assigned commands to the actual installed executable.
-The final registry argument pins the path even if a caller supplies one.
+Install a launcher named `kodi-walkthrough` on the agent's PATH or pin an
+absolute launcher path in the role's four Bash allow rules. Use the installed
+Toolkit interpreter and fixed operator paths. The launcher checks the working
+project, limits its command arguments and accepts only project-local files.
+Place editor permissions on storyboard inputs. Capture output names begin
+with `take-`.
 
 ```sh
 #!/bin/sh
-case "$1 ${2:-}" in
-  "walkthrough environments"|"walkthrough explore"|"walkthrough run"|"walkthrough deliver")
-    exec /path/to/installed/kodi-toolkit "$@" --registry /path/to/private/sites.json ;;
-  *) exit 2 ;;
-esac
+exec /path/to/toolkit-venv/bin/python -I -m kodi_agent_toolkit.walkthrough_launcher \
+  --project /path/to/Walkthroughs --registry /path/to/private/sites.json -- "$@"
 ```
+
+To reinstall on another host, install the same Toolkit revision and media
+tools, copy the role and skill, register the destination host's approved sites
+and capacity adapters, then set its launcher paths and site credentials.
+Verify discovery and test a short private take in the configured project.

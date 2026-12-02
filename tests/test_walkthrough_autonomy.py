@@ -6,8 +6,9 @@ import unittest
 from unittest.mock import patch
 
 from kodi_agent_toolkit.managed_media import submit_media
-from kodi_agent_toolkit.walkthrough_delivery import deliver
-from kodi_agent_toolkit.walkthrough_run import REGISTRY_SCHEMA, explore
+from kodi_agent_toolkit.walkthrough_delivery import _verify_issuer, deliver
+from kodi_agent_toolkit.walkthrough_launcher import _command
+from kodi_agent_toolkit.walkthrough_run import REGISTRY_SCHEMA, assigned_slot, explore
 
 
 class AutonomyTests(unittest.TestCase):
@@ -61,6 +62,7 @@ class AutonomyTests(unittest.TestCase):
             manifest = bundle / "walkthrough.json"
             manifest.write_text(json.dumps(doc), encoding="utf-8")
             with (
+                patch("kodi_agent_toolkit.walkthrough_delivery._verify_issuer"),
                 patch("kodi_agent_toolkit.walkthrough_delivery._verify_copy", return_value=[2, 5, 8]),
                 patch("kodi_agent_toolkit.walkthrough_delivery.submit_media", return_value={"review_url": "private"}) as post,
             ):
@@ -76,6 +78,46 @@ class AutonomyTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "differs from the original"):
                     deliver(bundle.parent, registry)
                 self.assertEqual(post.call_count, 2)
+
+    def test_full_capacity_stops_before_connecting_or_acquiring(self):
+        with TemporaryDirectory() as tmp, (
+            patch("kodi_agent_toolkit.walkthrough_run.subprocess.run")
+        ) as probe, patch("kodi_agent_toolkit.walkthrough_run.ManagedGui") as gui:
+            root = Path(tmp)
+            target = {"endpoint": "http://localhost/mcp", "baseline": "clean",
+                      "capacity_probe": [str(root / "trusted-probe")]}
+            probe.return_value.stdout = b'{"available":0,"blocked":"managed_recording_artifact_limit"}'
+            with self.assertRaisesRegex(ValueError, "no free recording slot"), (
+                assigned_slot(root / "sites.json", target, "omega")
+            ):
+                self.fail("full site was admitted")
+            gui.assert_not_called()
+            self.assertFalse(list(root.iterdir()))
+
+    def test_launcher_rejects_path_escape_and_registry_override(self):
+        for args in (["run", "../plan.json", "take-safe"],
+                     ["explore", "stock", "--screenshot", "/tmp/probe.png"],
+                     ["deliver", "../take-safe"]):
+            with self.subTest(args=args), self.assertRaisesRegex(ValueError, "project-local"):
+                _command(args)
+        with self.assertRaises(SystemExit):
+            _command(["environments", "--registry", "other.json"])
+
+    def test_issuer_rejects_fabricated_metadata(self):
+        receipt = {"state": "ready", "recording": "1" * 32, "incarnation": "2" * 64,
+                   "generation": "omega", "started_at": "2026-01-01T00:00:00+00:00",
+                   "sha256": "a" * 64, "bytes": 100}
+        manifest = {"environment": {"generation": "omega"}}
+        target = {"endpoint": "http://localhost/mcp", "token_file": "private"}
+        with (
+            patch("kodi_agent_toolkit.walkthrough_delivery.select", return_value=target),
+            patch("kodi_agent_toolkit.walkthrough_delivery.ManagedGui") as adapter,
+        ):
+            gui = adapter.return_value
+            gui.recording_status.return_value = {**receipt, "sha256": "b" * 64}
+            with self.assertRaisesRegex(ValueError, "differs from the issuing Lab"):
+                _verify_issuer(manifest, receipt, Path("sites.json"))
+            gui.connection.close.assert_called_once()
 
     def test_modified_bytes_fail_before_reading_review_credentials(self):
         with TemporaryDirectory() as tmp:

@@ -14,15 +14,16 @@ reference material.
 
 ## From a new request to private review
 
-Run these commands from the private project. Use the configured wrapper if
-it already supplies the registry. Each Lab call can take over a minute,
-so give exploration and capture a shell timeout of at least 240 seconds.
+Run these commands through the operator's `kodi-walkthrough` launcher in
+the configured project. Use a 360-second timeout for exploration and
+capture. Report a capacity or storage refusal with its operator action.
+The site operator manages recording limits and retained assets.
 
-1. Run `kodi-toolkit walkthrough environments --registry PATH`. Read the
+1. Run `kodi-walkthrough environments`. Read the
    relevant installed project references or official version documentation.
    Select an exact stock, saved or custom site. Existing recipes are optional.
-2. Explore the actual GUI with `kodi-toolkit walkthrough explore NAME [ACTIONS...]
-   --registry PATH --screenshot UNUSED.png`. Omit actions for the baseline.
+2. Explore the actual GUI with `kodi-walkthrough explore NAME [ACTIONS...]
+   --screenshot UNUSED.png`. Omit actions for the baseline.
    Each call starts from that baseline, reports the actual window and focus
    after each input, optionally saves a still and releases the slot. Repeat a
    known prefix to continue exploring, then check the outcome in the still.
@@ -36,12 +37,12 @@ so give exploration and capture a shell timeout of at least 240 seconds.
    `"pacing":{"preset":"standard"}`, `start` and `steps`. Set
    `start_addon` to the same optional launch ID. Use the native observed
    `window`, `focus` and `skin` for checkpoints.
-4. Run `kodi-toolkit walkthrough run PLAN OUT --registry PATH --seconds 120`
-   with an unused output directory and a duration budget longer than the
+4. Run `kodi-walkthrough run PLAN.json take-NAME --seconds 120`
+   with an unused output name and a duration budget longer than the
    rehearsed procedure. It validates, rehearses, resets, captures, exports
    and releases. Check the exported manifest and result image. Correct
    a failed observation using native exploration and retry in a new folder.
-5. Run `kodi-toolkit walkthrough deliver OUT --registry PATH` after checking
+5. Run `kodi-walkthrough deliver take-NAME` after checking
    the native outcome and the recording for sensitive content. Delivery
    checks decode, seeking and integrity before submitting both variants.
    Return the two private URLs from its receipt and the project paths for

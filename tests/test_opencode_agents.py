@@ -62,8 +62,8 @@ class OpenCodeAgentBoundaryTests(unittest.TestCase):
         self.assertFalse(any(name.startswith("kodi_") for name in permission))
         self.assertEqual(permission["bash"], {
             "*": "deny",
-            "kodi-toolkit walkthrough environments": "allow",
-            "kodi-toolkit walkthrough explore *": "allow",
-            "kodi-toolkit walkthrough run *": "allow",
-            "kodi-toolkit walkthrough deliver *": "allow",
+            "kodi-walkthrough environments": "allow",
+            "kodi-walkthrough explore *": "allow",
+            "kodi-walkthrough run *": "allow",
+            "kodi-walkthrough deliver *": "allow",
         })

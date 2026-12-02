@@ -88,6 +88,7 @@ class PacingTests(unittest.TestCase):
             patch("kodi_agent_toolkit.walkthrough_run.video.read_plan", return_value=plan),
             patch("kodi_agent_toolkit.walkthrough_run.validate", return_value=plan),
             patch("kodi_agent_toolkit.walkthrough_run.select", return_value=target),
+            patch("kodi_agent_toolkit.walkthrough_run.require_capacity"),
             patch("kodi_agent_toolkit.walkthrough_run.verify_environment"),
             patch("kodi_agent_toolkit.walkthrough_run.ManagedGui") as adapter,
             patch("kodi_agent_toolkit.walkthrough_run.replay", side_effect=ValueError("wrong GUI")),

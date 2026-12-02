@@ -2,7 +2,9 @@
 
 from contextlib import contextmanager
 from hashlib import sha256
+import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
@@ -39,6 +41,35 @@ def named_target(registry: Path, name: str) -> dict:
     return matches[0]
 
 
+def require_capacity(target: dict) -> None:
+    """Read the operator's bounded capacity adapter before touching a Lab slot."""
+    command = target.get("capacity_probe")
+    if (not isinstance(command, list) or not command
+            or any(not isinstance(arg, str) or not arg for arg in command)
+            or not Path(command[0]).is_absolute()):
+        raise ValueError("Configure the assigned site's recording capacity probe before running a walkthrough")
+    try:
+        reply = subprocess.run(command, capture_output=True, timeout=15, check=True)
+        result = json.loads(reply.stdout) if len(reply.stdout) <= 4096 else None
+    except (OSError, subprocess.SubprocessError, ValueError) as error:
+        raise ValueError("Cannot verify recording capacity. Ask the site operator to check Storage & Maintenance") from error
+    if not isinstance(result, dict) or set(result) != {"available", "blocked"}:
+        raise ValueError("Invalid capacity probe response. Ask the site operator to check Storage & Maintenance")
+    available, blocked = result["available"], result["blocked"]
+    if type(available) is not int or not 0 <= available <= 32 or not (
+        blocked is None or isinstance(blocked, str)
+    ):
+        raise ValueError("Invalid recording capacity inventory")
+    if blocked == "managed_recording_busy":
+        raise ValueError("The assigned Lab has an active recording. Try again after it finishes")
+    if blocked == "managed_recording_storage_limit":
+        raise ValueError("Lab recording storage is below its free-space reserve. Ask the site operator to check Storage & Maintenance")
+    if not available or blocked == "managed_recording_artifact_limit":
+        raise ValueError("The assigned Lab has no free recording slot. Ask the site operator to review existing recordings in Storage & Maintenance")
+    if blocked is not None:
+        raise ValueError("Lab recording capacity is blocked. Ask the site operator to check Storage & Maintenance")
+
+
 def _package_identities(environment: dict) -> set[tuple[str, str, str | None]]:
     return {(item["id"], item["version"], item.get("sha256")) for item in environment["addons"]}
 
@@ -64,13 +95,12 @@ def run(manifest: Path, registry: Path, destination: Path, preset: str, seconds:
     if isinstance(environment, dict) and environment.keys() == {"site"}:
         target = named_target(registry, environment["site"])
         plan["environment"] = {**target["environment"], "baseline": target["baseline"]}
-        with TemporaryDirectory(dir=destination.parent) as temporary:
-            resolved = Path(temporary) / "resolved-plan.json"
-            _write_json(resolved, plan)
-            result = _run_resolved(resolved, registry, destination, preset, seconds)
-        _write_json(destination / "resolved-plan.json", plan)
-        return result
-    return _run_resolved(manifest, registry, destination, preset, seconds)
+    with TemporaryDirectory(dir=destination.parent) as temporary:
+        resolved = Path(temporary) / "resolved-plan.json"
+        _write_json(resolved, plan)
+        result = _run_resolved(resolved, registry, destination, preset, seconds)
+    _write_json(destination / "resolved-plan.json", plan)
+    return result
 
 
 def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str, seconds: int) -> dict:
@@ -102,6 +132,7 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
         gui._call("managed_stop", generation=generation)
         restore()
         reset = monotonic()
+        require_capacity(target)
         result = capture_replay(manifest, target["endpoint"], registry.parent / target["token_file"],
                                 destination, preset, seconds)
         recorded = monotonic()
@@ -132,6 +163,7 @@ def assigned_slot(registry: Path, target: dict, generation: str):
     gui = None
     acquired = False
     try:
+        require_capacity(target)
         gui = ManagedGui(endpoint, registry.parent / target["token_file"], generation, timeout=125)
         gui.connect()
         state = gui._call("managed_status", generation=generation)

@@ -8,9 +8,9 @@ import unicodedata
 from . import video
 from .managed_media import submit_media
 from .media_production import _extract, _hash
-from .walkthrough import SCHEMA, _decode
-from .walkthrough_mcp import _write_json
-from .walkthrough_run import REGISTRY_SCHEMA
+from .walkthrough import SCHEMA, _decode, capture_binding
+from .walkthrough_mcp import ManagedGui, _write_json
+from .walkthrough_run import REGISTRY_SCHEMA, select
 
 
 def _verify_copy(source: Path, digest: str) -> list[int]:
@@ -23,6 +23,23 @@ def _verify_copy(source: Path, digest: str) -> list[int]:
         for index, position in enumerate(positions):
             _extract(source, position, Path(temporary) / f"seek-{index}.png")
     return positions
+
+
+def _verify_issuer(manifest: dict, receipt: dict, registry: Path) -> None:
+    """Reject local receipts without a matching finalized Lab recording."""
+    binding = capture_binding(receipt, manifest, "ready")
+    target = select(registry, manifest["environment"])
+    gui = ManagedGui(target["endpoint"], registry.parent / target["token_file"], binding["generation"])
+    try:
+        gui.connect()
+        live = gui.recording_status(binding["recording"])
+        if capture_binding(live, manifest, "ready") != binding or any(
+            live.get(key) != receipt.get(key)
+            for key in ("sha256", "bytes", "duration_seconds", "width", "height", "fps")
+        ):
+            raise ValueError("The take receipt differs from the issuing Lab recording")
+    finally:
+        gui.connection.close()
 
 
 def deliver(take: Path, registry: Path) -> dict:
@@ -44,6 +61,7 @@ def deliver(take: Path, registry: Path) -> dict:
     assets = {item["file"]: item["sha256"] for item in manifest["assets"]}
     if assets[clean.name] != receipt["sha256"]:
         raise ValueError("The clean copy differs from the original recording")
+    _verify_issuer(manifest, receipt, registry)
     variants = {"original": clean, "captioned": captioned}
     seeks = {label: _verify_copy(copy, assets[copy.name]) for label, copy in variants.items()}
     title = unicodedata.normalize("NFKD", manifest["title"]).encode("ascii", "ignore").decode()
