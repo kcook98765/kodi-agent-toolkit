@@ -26,7 +26,8 @@ the existing Lab-approved access mechanism. A role using the assigned-site
 commands below can leave that direct MCP connection disabled. Ensure the
 agent can run the trusted Toolkit CLI and write in the selected private
 project. Keep upstream release documentation readable in the project if
-network research is disabled.
+network research is disabled. If the installed skill root is outside the
+project, allow read access to that specific directory in OpenCode.
 Keep provider settings and credentials in private configuration.
 
 For a fresh project, check `opencode debug agent "Kodi Walkthrough"`,
@@ -208,3 +209,16 @@ outside the role's writable paths, and omit the owner's review connection
 from the role's MCP tools. Start a fresh Web session in the configured
 project, choose **Kodi Walkthrough**, and describe the video. A procedure
 specific storyboard is optional.
+
+For example, put a launcher named `kodi-toolkit` on the agent's PATH and
+forward the four assigned commands to the actual installed executable.
+The final registry argument pins the path even if a caller supplies one.
+
+```sh
+#!/bin/sh
+case "$1 ${2:-}" in
+  "walkthrough environments"|"walkthrough explore"|"walkthrough run"|"walkthrough deliver")
+    exec /path/to/installed/kodi-toolkit "$@" --registry /path/to/private/sites.json ;;
+  *) exit 2 ;;
+esac
+```

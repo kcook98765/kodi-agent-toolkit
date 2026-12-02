@@ -89,11 +89,13 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
     started = monotonic()
     with assigned_slot(registry, target, generation) as gui:
         def restore() -> None:
-            restore_slot(gui, target, display, plan.get("start_addon"))
+            restore_slot(gui, target, display)
+            verify_environment(manifest, target["endpoint"], registry.parent / target["token_file"])
+            if addon := plan.get("start_addon"):
+                gui._call("managed_addon_launch", generation=generation, addon=addon)
             _wait_gui(gui.gui, plan["start"], "initial GUI", timeout=12)
 
         restore()
-        verify_environment(manifest, target["endpoint"], registry.parent / target["token_file"])
         prepared = monotonic()
         replay(plan, gui.gui, gui.navigate)
         rehearsed = monotonic()
@@ -102,10 +104,13 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
         reset = monotonic()
         result = capture_replay(manifest, target["endpoint"], registry.parent / target["token_file"],
                                 destination, preset, seconds)
+        recorded = monotonic()
     result["preparation"] = {"site": target["name"], "baseline": target["baseline"]}
     result["seconds"] = {"prepare": round(prepared - started, 2),
                          "rehearse": round(rehearsed - prepared, 2),
                          "reset": round(reset - rehearsed, 2),
+                         "record_and_export": round(recorded - reset, 2),
+                         "stop_and_release": round(monotonic() - recorded, 2),
                          "total": round(monotonic() - started, 2)}
     return result
 
@@ -115,10 +120,15 @@ def assigned_slot(registry: Path, target: dict, generation: str):
     endpoint = target["endpoint"]
     baseline = target["baseline"]
     lock = registry.parent / (".walkthrough-" + sha256(endpoint.encode()).hexdigest()[:12])
-    try:
-        lock.mkdir(mode=0o700)
-    except FileExistsError as error:
-        raise ValueError("The assigned walkthrough slot is in use. Retry when the other run finishes.") from error
+    until = monotonic() + 90
+    while True:
+        try:
+            lock.mkdir(mode=0o700)
+            break
+        except FileExistsError as error:
+            if monotonic() >= until:
+                raise ValueError("The assigned walkthrough slot is in use. Retry once it is available.") from error
+            sleep(.5)
     gui = None
     acquired = False
     try:
@@ -146,11 +156,9 @@ def assigned_slot(registry: Path, target: dict, generation: str):
             lock.rmdir()
 
 
-def restore_slot(gui: ManagedGui, target: dict, display: str, addon: str | None = None) -> None:
+def restore_slot(gui: ManagedGui, target: dict, display: str) -> None:
     gui._call("managed_snapshot_load", generation=gui.generation, name=target["baseline"])
     gui._call("managed_start", generation=gui.generation, display=display)
-    if addon:
-        gui._call("managed_addon_launch", generation=gui.generation, addon=addon)
 
 
 def explore(registry: Path, site: str, actions: list[str], screenshot: Path | None = None,

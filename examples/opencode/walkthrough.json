@@ -11,6 +11,7 @@
         "read": "allow",
         "glob": "allow",
         "grep": "allow",
+        "question": "allow",
         "edit": {
           "*": "deny",
           "*.json": "allow",
