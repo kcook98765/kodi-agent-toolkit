@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
 from . import video
-from .walkthrough import ACTIONS, _wait_gui, replay, validate
+from .walkthrough import ACTIONS, _wait_gui, recording_settings, replay, validate
 from .walkthrough_mcp import (
     ManagedGui, _write_json, capture_replay, collect_capture, defer_stop_signal,
     verify_environment, verify_live_environment,
@@ -88,7 +88,8 @@ def select(path: Path, environment: dict) -> dict:
                 and (not environment.get("baseline") or environment["baseline"] == candidate["baseline"])):
             matches.append(candidate)
     if len(matches) != 1:
-        raise ValueError("Exactly one reviewed isolated slot must match the requested environment")
+        raise ValueError("Exactly one approved slot must match the Kodi runtime, packages, library and baseline. "
+                         "Review compatibility before qualifying a changed environment")
     return matches[0]
 
 
@@ -102,13 +103,15 @@ def resolved_plan(manifest: Path, registry: Path) -> dict:
     return plan
 
 
-def run(manifest: Path, registry: Path, destination: Path, preset: str, seconds: int,
+def run(manifest: Path, registry: Path, destination: Path, preset: str | None, seconds: int | None,
         *, stage: Callable[[str], None] = lambda _: None) -> dict:
     plan = resolved_plan(manifest, registry)
+    settings = recording_settings(plan, preset, seconds)
+    plan["recording_settings"] = settings
     with TemporaryDirectory(dir=destination.parent) as temporary:
         resolved = Path(temporary) / "resolved-plan.json"
         _write_json(resolved, plan)
-        return _run_resolved(resolved, registry, destination, preset, seconds, stage=stage)
+        return _run_resolved(resolved, registry, destination, settings["preset"], settings["seconds"], stage=stage)
 
 
 def recover(destination: Path, registry: Path) -> dict:
@@ -119,9 +122,6 @@ def recover(destination: Path, registry: Path) -> dict:
 
 def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str, seconds: int,
                   *, stage: Callable[[str], None] = lambda _: None) -> dict:
-    limit = {"demonstration": 1800, "hd-demonstration": 600}.get(preset)
-    if limit is None or not 1 <= seconds <= limit:
-        raise ValueError("Choose a duration within the selected Lab recording preset’s limit")
     plan = validate(video.read_plan(manifest))
     if any("actions" not in step for step in plan["steps"]):
         raise ValueError("Unattended capture needs a fully checked action plan")
@@ -234,6 +234,7 @@ def _owned_slot(registry: Path, target: dict, generation: str, endpoint: str, ba
     finally:
         try:
             if gui is not None and acquired:
+                gui.connection.close()
                 try:
                     gui._call("managed_stop", generation=generation)
                 finally:
@@ -244,8 +245,10 @@ def _owned_slot(registry: Path, target: dict, generation: str, endpoint: str, ba
 
 
 def restore_slot(gui: ManagedGui, target: dict, display: str) -> None:
-    gui._call("managed_snapshot_load", generation=gui.generation, name=target["baseline"])
-    gui._call("managed_start", generation=gui.generation, display=display)
+    with defer_stop_signal():
+        gui._call("managed_snapshot_load", generation=gui.generation, name=target["baseline"])
+    with defer_stop_signal():
+        gui._call("managed_start", generation=gui.generation, display=display)
 
 
 def explore(registry: Path, site: str, actions: list[str], screenshot: Path | None = None,

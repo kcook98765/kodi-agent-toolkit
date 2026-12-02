@@ -15,6 +15,8 @@ from . import video
 from .media_production import _asset, _extract, _hash, _install_package, _receipt_fields
 
 SCHEMA = "kodi-toolkit-walkthrough-v1"
+EVIDENCE_BYTES = 512 * 1024
+RECORDING_LIMITS = {"demonstration": 1800, "hd-demonstration": 600}
 CAPTION_BAND_AT_720P = 128
 CAPTURE_FIELDS = ("recording", "started_at", "generation", "incarnation")
 OBSERVATIONS = {"window", "focus", "skin"}
@@ -44,11 +46,30 @@ def _expectation(value: object) -> dict[str, str]:
     return value
 
 
+def recording_settings(plan: dict, preset: str | None = None, seconds: int | None = None) -> dict:
+    requested = plan.get("recording_settings", {})
+    if not isinstance(requested, dict) or requested.keys() - {"preset", "seconds"}:
+        raise ValueError("Use recording settings with a preset and seconds")
+    chosen = requested.get("preset", "hd-demonstration") if preset is None else preset
+    duration = requested.get("seconds", 120) if seconds is None else seconds
+    if not isinstance(chosen, str) or chosen not in RECORDING_LIMITS or (
+        type(duration) is not int or not 1 <= duration <= RECORDING_LIMITS[chosen]
+    ):
+        raise ValueError("Choose a supported recording preset and duration within its limit")
+    return {"preset": chosen, "seconds": duration}
+
+
 def validate(plan: dict) -> dict:
     if plan.get("schema") != SCHEMA:
         raise ValueError(f"Expected schema {SCHEMA}")
     for key in ("request", "audience", "title", "description", "caption_language"):
         _text(plan.get(key), key)
+    if "original_request" in plan:
+        request = plan["original_request"]
+        if (not isinstance(request, str) or not request.strip() or len(request) > 16 * 1024
+                or any(not char.isprintable() and char not in "\t\n\r" for char in request)):
+            raise ValueError("Keep the original request as plain text up to 16,384 characters")
+    recording_settings(plan)
     from .walkthrough_pacing import DETAILS, PHASES, resolve
 
     paced = "pacing" in plan
@@ -266,7 +287,7 @@ def render(manifest: Path, events: Path, receipt_path: Path, original: Path, des
     """Build an atomic review bundle from one continuous, checked recording."""
     plan, plan_hash = video.read_plan_with_digest(manifest)
     validate(plan)
-    log, log_hash = video.read_plan_with_digest(events)
+    log, log_hash = video.read_plan_with_digest(events, limit=EVIDENCE_BYTES)
     receipt, receipt_hash = video.read_plan_with_digest(receipt_path)
     native = video.verify(original)
     digest = _hash(original)
@@ -324,7 +345,7 @@ def render(manifest: Path, events: Path, receipt_path: Path, original: Path, des
             file.chmod(0o600)
             assets.append(_asset(file, file.stem))
         if (video.read_plan_with_digest(manifest)[1] != plan_hash
-                or video.read_plan_with_digest(events)[1] != log_hash
+                or video.read_plan_with_digest(events, limit=EVIDENCE_BYTES)[1] != log_hash
                 or video.read_plan_with_digest(receipt_path)[1] != receipt_hash
                 or _hash(original) != digest):
             raise ValueError("A walkthrough input changed during processing")
@@ -346,7 +367,7 @@ def append_checkpoint(destination: Path, receipt: Path, manifest: Path, identifi
     capture = video.read_plan(receipt)
     plan = validate(video.read_plan(manifest))
     binding = capture_binding(capture, plan, "recording")
-    log = video.read_plan(destination) if destination.exists() else {**binding, "events": []}
+    log = video.read_plan(destination, limit=EVIDENCE_BYTES) if destination.exists() else {**binding, "events": []}
     if any(log.get(key) != value for key, value in binding.items()):
         raise ValueError("Use a separate event log for each recording")
     position = len(log["events"])

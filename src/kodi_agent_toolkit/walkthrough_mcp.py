@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from . import video
-from .walkthrough import capture_binding, replay, timestamp, validate
+from .walkthrough import EVIDENCE_BYTES, capture_binding, recording_settings, replay, timestamp, validate
 
 MAX_REPLY = 256 * 1024
 
@@ -216,10 +216,8 @@ def defer_stop_signal():
 def capture_replay(manifest: Path, endpoint: str, token_file: Path, destination: Path,
                    preset: str, seconds: int, *, render_take: bool = True) -> dict:
     """Drive one previously rehearsed take on still-owned Kodi and retain its original."""
-    limits = {"demonstration": 1800, "hd-demonstration": 600}
-    if preset not in limits or not 1 <= seconds <= limits[preset]:
-        raise ValueError("Choose a duration within the selected Lab recording preset’s limit")
     plan = validate(video.read_plan(manifest))
+    plan["recording_settings"] = recording_settings(plan, preset, seconds)
     if any("actions" not in step for step in plan["steps"]):
         raise ValueError("Capture replay requires fixed actions for every checkpoint")
     generation = plan["environment"]["generation"]
@@ -263,6 +261,10 @@ def capture_replay(manifest: Path, endpoint: str, token_file: Path, destination:
                 if capture_binding(ended, plan, "recording") != binding:
                     raise ValueError("The final replay observation belongs to a different recording")
                 _write_json(destination / "events.json", {**binding, "events": events})
+        except KeyboardInterrupt:
+            # HTTP cancellation can leave a pending response on this connection.
+            gui.connection.close()
+            raise
         finally:
             if identifier is not None:
                 final = ended
@@ -315,12 +317,12 @@ def collect_capture(destination: Path, endpoint: str, token_file: Path) -> dict:
                 "reason": "No completed checkpoint timeline. Retain native source and observed prefix."}
     review = destination / "review"
     if review.exists():
-        summary = video.read_plan(review / "walkthrough.json")
+        summary = video.read_plan(review / "walkthrough.json", limit=EVIDENCE_BYTES)
         hashes = summary["provenance"]
         if (summary["recording"]["sha256"] != final["sha256"]
                 or summary["recording"]["receipt_sha256"] != video.read_plan_with_digest(receipt)[1]
                 or hashes["plan_sha256"] != video.read_plan_with_digest(manifest)[1]
-                or hashes["events_sha256"] != video.read_plan_with_digest(events)[1]
+                or hashes["events_sha256"] != video.read_plan_with_digest(events, limit=EVIDENCE_BYTES)[1]
                 or any(_hash(review / item["file"]) != item["sha256"] for item in summary["assets"])):
             raise ValueError("Existing review files differ from the verified take")
         return {"state": "complete", "recording": identifier, "manifest": str(review / "walkthrough.json")}

@@ -72,6 +72,21 @@ def main(argv: list[str] | None = None) -> int:
     walk_install.add_argument("project", type=Path)
     walk_install.add_argument("--registry", required=True, type=Path)
     walk_install.add_argument("--source", required=True, type=Path, help="Matching released Toolkit checkout")
+    bundle = walk.add_parser("bundle", help="Save, load or revise a reusable walkthrough")
+    bundle_actions = bundle.add_subparsers(dest="bundle_action", required=True)
+    bundle_save = bundle_actions.add_parser("save", help="Archive a private take or storyboard")
+    bundle_load = bundle_actions.add_parser("load", help="Validate and load an archive into a new directory")
+    bundle_edit = bundle_actions.add_parser("reprocess", help="Render a revision from the original recorded timeline")
+    for action in (bundle_save, bundle_load, bundle_edit):
+        action.add_argument("source", type=Path)
+        action.add_argument("destination", type=Path)
+    bundle_save.add_argument("--include-video", action="store_true", help="Include the native and derived media")
+    bundle_save.add_argument("--original", type=Path, help="Native source matching the retained receipt")
+    bundle_save.add_argument("--request-file", type=Path, help="Full original request as private UTF-8 text")
+    bundle_save.add_argument("--previous", type=Path, help="Storyboard from the previous archived revision")
+    bundle_edit.add_argument("--storyboard", required=True, type=Path)
+    bundle_edit.add_argument("--original", type=Path, help="Native source required for a metadata-only archive")
+    bundle_edit.add_argument("--overlay", action="store_true")
     check = walk.add_parser("validate", help="Validate the storyboard and environment manifest")
     check.add_argument("manifest", type=Path)
     checkpoint = walk.add_parser("checkpoint", help="Timestamp a verified GUI observation")
@@ -113,8 +128,8 @@ def main(argv: list[str] | None = None) -> int:
     run_walk.add_argument("manifest", type=Path)
     run_walk.add_argument("destination", type=Path)
     run_walk.add_argument("--registry", required=True, type=Path)
-    run_walk.add_argument("--preset", choices=["demonstration", "hd-demonstration"], default="hd-demonstration")
-    run_walk.add_argument("--seconds", type=int, default=120)
+    run_walk.add_argument("--preset", choices=["demonstration", "hd-demonstration"])
+    run_walk.add_argument("--seconds", type=int)
     deliver_walk = walk.add_parser("deliver", help="Send checked walkthrough variants to the assigned private site")
     deliver_walk.add_argument("take", type=Path)
     deliver_walk.add_argument("--registry", required=True, type=Path)
@@ -180,6 +195,16 @@ def main(argv: list[str] | None = None) -> int:
             if args.walk_action == "install":
                 from .walkthrough_install import install
                 result = install(args.project, args.registry, args.source)
+            elif args.walk_action == "bundle":
+                from . import walkthrough_bundle as bundle
+                if args.bundle_action == "save":
+                    result = bundle.save(args.source, args.destination, include_video=args.include_video,
+                                         original=args.original, request=args.request_file, previous=args.previous)
+                elif args.bundle_action == "load":
+                    result = bundle.load(args.source, args.destination)
+                else:
+                    result = bundle.reprocess(args.source, args.storyboard, args.destination,
+                                              original=args.original, overlay=args.overlay)
             elif args.walk_action == "validate":
                 result = walks.validate(read_plan(args.manifest))
             elif args.walk_action == "checkpoint":

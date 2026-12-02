@@ -15,6 +15,7 @@ from time import time
 from uuid import uuid4
 
 from . import video
+from .walkthrough import recording_settings
 from .walkthrough_mcp import defer_stop_signal
 from .walkthrough_run import require_capacity, resolved_plan, select
 
@@ -25,15 +26,16 @@ TERMINAL = {"finished", "failed", "cancelled", "interrupted"}
 
 
 def _write(path: Path, value: dict) -> None:
-    with NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as stream:
-        temp = Path(stream.name)
-        try:
+    stream = NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
+    temp = Path(stream.name)
+    try:
+        with stream:
             json.dump(value, stream, ensure_ascii=False)
             stream.flush()
             os.fsync(stream.fileno())
-            temp.replace(path)
-        finally:
-            temp.unlink(missing_ok=True)
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def _root(project: Path, registry: Path) -> Path:
@@ -71,7 +73,7 @@ def _active(job: Path) -> bool:
 
 
 def start(project: Path, registry: Path, operation: str, take: Path,
-          *, manifest: Path | None = None, seconds: int = 120) -> dict:
+          *, manifest: Path | None = None, seconds: int | None = None) -> dict:
     if operation not in {"capture", "recover", "deliver"}:
         raise ValueError("Unknown walkthrough job operation")
     if sys.platform != "linux":
@@ -80,9 +82,14 @@ def start(project: Path, registry: Path, operation: str, take: Path,
 
     plan = None
     if operation == "capture":
-        if manifest is None or not 1 <= seconds <= 600 or take.exists() or take.is_symlink():
-            raise ValueError("Choose an unused take, checked storyboard and 1–600 second capture budget")
+        if manifest is None or take.exists() or take.is_symlink():
+            raise ValueError("Choose an unused take and checked storyboard")
         plan = resolved_plan(manifest, registry)
+        settings = recording_settings(plan, seconds=seconds)
+        # Reserve time within the 30-minute worker for preparation and processing.
+        if settings["seconds"] > 600:
+            raise ValueError("A supervised take has a maximum capture budget of 600 seconds")
+        plan["recording_settings"] = settings
         if any("actions" not in step for step in plan["steps"]):
             raise ValueError("Unattended capture needs a fully checked action plan")
         require_capacity(select(registry, plan["environment"]))
@@ -99,8 +106,7 @@ def start(project: Path, registry: Path, operation: str, take: Path,
                 raise ValueError("This project already has an execution in progress")
         job = root / uuid4().hex
         job.mkdir(mode=0o700)
-        _write(job / "request.json", {"operation": operation, "take": str(take.resolve()),
-                                      "seconds": seconds})
+        _write(job / "request.json", {"operation": operation, "take": str(take.resolve())})
         if plan is not None:
             _write(job / "plan.json", plan)
         _write(job / "status.json", {"state": "queued", "stage": operation})
@@ -144,8 +150,7 @@ def _execute(job: Path, registry: Path, request: dict, stage: Callable[[str], No
 
     take = Path(request["take"])
     if request["operation"] == "capture":
-        return run(job / "plan.json", registry, take, "hd-demonstration",
-                   request["seconds"], stage=stage)
+        return run(job / "plan.json", registry, take, None, None, stage=stage)
     if request["operation"] == "recover":
         stage("processing")
         return recover(take, registry)

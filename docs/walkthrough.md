@@ -66,9 +66,10 @@ template. Replace its illustrative identity fields with native observations.
 
 | Field | Contents |
 | --- | --- |
-| `request`, `audience`, `title`, `description`, `caption_language` | Plain text, including a language tag such as `en` or `es`. Optional presentation and target duration document user preferences. |
+| `request`, `audience`, `title`, `description`, `caption_language` | Plain text, including a language tag such as `en` or `es`. `original_request` can preserve the full safe request with line breaks. |
 | `environment` | `mode`, `generation`, exact `kodi_version`, immutable `runtime`, `library`, `skin`, `addons` and `baseline` in saved mode. Each package records `id`, `version`, `source` and optional `sha256`. Record requested and resolved settings, package release channel, sample `library_pack` ID and digest, quality and retention as applicable. |
 | `start` | Verified GUI identity using any combination of `window`, `focus` and `skin`. Match the exact native labels. |
+| `recording_settings` | Optional `preset` (`hd-demonstration` or `demonstration`) and capture budget `seconds`. The supervised launcher admits 1–600 seconds. An explicit operator `--seconds` takes precedence. The resolved storyboard records the settings used. |
 | `steps[]` | Unique `id`, written `instruction` and an `expect` observation using the same fields. Optional `actions` are fixed Kodi remote directions, `select`, `back`, `home`, `context_menu` or `info`. Use `[]` for an observation without input and omit `actions` for a manually driven step. Optional `hold_ms`, `caption`, `caption_ms` (defaults to 4000 ms, always at least 1000 ms) and `chapter`. |
 | Recording event log | `recording`, `started_at`, `generation`, `incarnation`, and ordered `events[]` with `id`, actual `ms` from the first frame, and matching `observed` fields. The finalized Lab receipt supplies source geometry, cadence, checksum, duration and timing. |
 | Generated `walkthrough.json` | Resolved plan, actual checkpoints and chapters, source and input provenance, asset checksums and automated verification. Record visual review, seeking and native procedure verification in the review notes. |
@@ -265,3 +266,72 @@ Reinstall on another host using the release checkout and the installer above.
 Register the destination’s separate credentials, approved snapshot and capacity
 probe. The foreground operator CLI remains available for troubleshooting, with
 a timeout covering the entire run before invoking it.
+
+## Keep a reusable walkthrough bundle
+
+Keep each verified revision and take in a private project or archive. A bundle
+uses the existing storyboard schema and a versioned ZIP inventory with checksums
+for its members. It holds the original request, resolved environment and
+snapshot reference, authored actions and pacing, measured events, native
+receipt, manifest and available sidecars. Give older storyboards the full safe
+request with `--request-file` when the original is available. Review request text,
+captions and images for sensitive information before archiving.
+
+```sh
+kodi-toolkit walkthrough bundle save take-one walkthrough-r1.zip
+kodi-toolkit walkthrough bundle load walkthrough-r1.zip walkthrough-r1
+kodi-toolkit walkthrough bundle save take-one walkthrough-r1-with-video.zip --include-video
+```
+
+The default archive excludes video and preview images. Add `--include-video`
+for the verified native source and available rendered media. An archive records
+the native checksum even when the video is stored separately. Keep it independently
+of Media Review using the authorized local file or archive storage. If the take
+has been delivered, the bundle associates the opaque Media Review asset IDs
+and digests. The private delivery receipt still holds the links. Media Review
+manages its own video retention. Its deletion does not affect the local archive
+and a delivery retry does not restore a deleted asset.
+
+### Replay and edit
+
+Open the authorized Walkthroughs project, copy the loaded `resolved-plan.json`
+to an unused project-root storyboard filename, and pass it to the installed
+launcher. This procedure can run without a model. Use the same approved site
+identity or register an equivalent site in the destination installation.
+Toolkit checks the exact runtime, software packages, library and baseline,
+then verifies native versions and starting state, rehearses and checks recorder
+capacity. Review changed versions and requalify affected actions before
+authorizing a revised baseline.
+
+```sh
+cp /private/walkthrough-r1/resolved-plan.json revision-two.json
+kodi-toolkit walkthrough validate revision-two.json
+kodi-walkthrough start revision-two.json take-two
+kodi-walkthrough status EXECUTION_ID
+kodi-toolkit walkthrough bundle save take-two walkthrough-r2.zip \
+  --previous /private/walkthrough-r1/resolved-plan.json
+```
+
+Edit a new storyboard file manually or through the authorized role. Changes to
+inputs, expected state, pauses, environment or recorder settings require a
+rehearsed new take. Save it and its new evidence separately. The prior archive
+and its checksums remain available.
+
+For caption wording, caption display durations, chapter labels, procedure
+wording or caption placement, use the same complete captured timeline. Use
+`--original` when the native video is stored separately, and `--overlay` for
+captions over the GUI. A new revision directory keeps the edited storyboard,
+previous and recorded storyboard hashes, and newly rendered companions and
+video variants. The native original stays in place. Interrupted takes without
+the complete timing log can be archived as partial and still provide a
+storyboard for a new take.
+
+```sh
+kodi-toolkit walkthrough bundle reprocess walkthrough-r1 revision-captions \
+  --storyboard captions-edited.json --original /private/original.mp4
+kodi-toolkit walkthrough bundle save revision-captions captions-r2.zip --include-video
+```
+
+Archive members are verified on load. The archive carries snapshot and package
+references. Register compatible assets, authorized credentials and a private
+review site separately on another installation.

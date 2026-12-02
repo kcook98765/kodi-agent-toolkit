@@ -36,7 +36,9 @@ The site operator manages recording limits and retained assets.
    `caption_language`, `"environment":{"site":"NAME"}`,
    `"pacing":{"preset":"standard"}`, `start` and `steps`. Set
    `start_addon` to the same optional launch ID. Use the native observed
-   `window`, `focus` and `skin` for checkpoints.
+   `window`, `focus` and `skin` for checkpoints. Preserve the original safe
+   request in `original_request` when practical. Keep the verified storyboard
+   with its take and edit a fresh project-root copy for revisions.
 4. Run `kodi-walkthrough start PLAN.json take-NAME --seconds 120`
    with an unused output name and a capture budget longer than the
    rehearsed procedure. Retain the execution ID and use
@@ -52,7 +54,8 @@ The site operator manages recording limits and retained assets.
    before submitting both variants. Ask the operator to reconcile an
    ambiguous upload outcome before requesting another delivery.
    Return the two private URLs from its receipt and the project paths for
-   SRT and WebVTT. Use the file reader if more information is needed.
+   the take and companions. The operator can archive these as a reusable
+   walkthrough bundle. Use the file reader if more information is needed.
 
 For each important selection, use an `id`, `instruction`, `caption`,
 `actions` containing the preceding navigation, `before` for the focused

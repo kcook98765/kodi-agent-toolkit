@@ -31,11 +31,11 @@ def _command(arguments: list[str]) -> list[str]:
     take = sub.add_parser("run")
     take.add_argument("manifest")
     take.add_argument("destination")
-    take.add_argument("--seconds", type=int, default=120)
+    take.add_argument("--seconds", type=int)
     queued = sub.add_parser("start")
     queued.add_argument("manifest")
     queued.add_argument("destination")
-    queued.add_argument("--seconds", type=int, default=120)
+    queued.add_argument("--seconds", type=int)
     for operation in ("status", "cancel"):
         sub.add_parser(operation).add_argument("id")
     sub.add_parser("recover").add_argument("take")
@@ -48,8 +48,10 @@ def _command(arguments: list[str]) -> list[str]:
         plan = _path(args.manifest, suffix=".json")
         if not plan.is_file() or plan.name == "opencode.json":
             raise ValueError("Save the storyboard as a new project-local JSON file")
-        return [args.action, str(plan), str(_path(args.destination, prefix="take-")),
-                "--seconds", str(args.seconds)]
+        command = [args.action, str(plan), str(_path(args.destination, prefix="take-"))]
+        if args.seconds is not None:
+            command.extend(["--seconds", str(args.seconds)])
+        return command
     if args.action in {"status", "cancel"}:
         return [args.action, args.id]
     if args.action == "recover":
@@ -102,7 +104,8 @@ def main() -> int:
             action = command[0]
             if action == "start":
                 result = walkthrough_jobs.start(project, registry, "capture", Path(command[2]),
-                                                 manifest=Path(command[1]), seconds=int(command[4]))
+                                                 manifest=Path(command[1]),
+                                                 seconds=int(command[4]) if len(command) > 3 else None)
             elif action in {"status", "cancel"}:
                 result = walkthrough_jobs.status(project, registry, command[1], cancel=action == "cancel")
             else:

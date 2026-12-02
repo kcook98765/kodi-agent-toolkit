@@ -8,7 +8,7 @@ import unicodedata
 from . import video
 from .managed_media import submit_media
 from .media_production import _extract, _hash
-from .walkthrough import SCHEMA, _decode, capture_binding
+from .walkthrough import EVIDENCE_BYTES, SCHEMA, _decode, capture_binding
 from .walkthrough_mcp import ManagedGui, _write_json
 from .walkthrough_run import REGISTRY_SCHEMA, select, slot_lock
 
@@ -49,7 +49,7 @@ def deliver(take: Path, registry: Path) -> dict:
         raise ValueError("The operator has not assigned a private Media Review destination")
     bundle = take / "review"
     manifest_path = bundle / "walkthrough.json"
-    manifest, digest = video.read_plan_with_digest(manifest_path)
+    manifest, digest = video.read_plan_with_digest(manifest_path, limit=EVIDENCE_BYTES)
     receipt, receipt_digest = video.read_plan_with_digest(take / "receipt.json")
     if (manifest.get("schema") != SCHEMA
             or manifest["recording"]["sha256"] != receipt["sha256"]
