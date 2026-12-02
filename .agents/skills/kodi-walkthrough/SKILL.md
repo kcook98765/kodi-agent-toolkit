@@ -50,8 +50,9 @@ For each important selection, use an `id`, `instruction`, `caption`,
 `actions` containing the preceding navigation, `before` for the focused
 item, `"pause":"selection"`, `"activate":"select"`, and `expect` for the
 verified resulting state. Lists, menu destinations, confirmations, text
-entry and resulting values need useful captions. Captions fit on two lines
-of about 54 characters. For a window hold or result, use a separate step
+entry and resulting values need useful captions. Write single-line plain
+text for each caption and let Toolkit wrap it to two lines of about
+54 characters. For a window hold or result, use a separate step
 with `"actions":[]`, `expect` and `"pause":"dialog"` or `"pause":"result"`.
 Use a checked native keyboard entry and confirmation phase when needed.
 
