@@ -12,6 +12,7 @@ from time import monotonic, sleep
 
 from . import video
 from .walkthrough import ACTIONS, _wait_gui, recording_settings, replay, validate
+from .walkthrough_pacing import check_holds
 from .walkthrough_mcp import (
     ManagedGui, _write_json, capture_replay, collect_capture, defer_stop_signal,
     verify_environment, verify_live_environment,
@@ -106,6 +107,7 @@ def resolved_plan(manifest: Path, registry: Path) -> dict:
 def run(manifest: Path, registry: Path, destination: Path, preset: str | None, seconds: int | None,
         *, stage: Callable[[str], None] = lambda _: None) -> dict:
     plan = resolved_plan(manifest, registry)
+    check_holds(plan)
     settings = recording_settings(plan, preset, seconds)
     plan["recording_settings"] = settings
     with TemporaryDirectory(dir=destination.parent) as temporary:

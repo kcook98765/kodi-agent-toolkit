@@ -60,6 +60,27 @@ def visible_caption(step: dict, pacing: Pacing) -> str | None:
     return None
 
 
+def requested_hold(plan: dict, step: dict) -> int:
+    overrides = plan.get("pacing", {})
+    phase = PHASES.get(step.get("pause"))
+    return max(step.get("hold_ms", 0), overrides.get(phase, 0))
+
+
+def check_holds(plan: dict) -> None:
+    """Reject long undocumented author waits before borrowing a recording slot."""
+    for step in plan["steps"]:
+        if requested_hold(plan, step) > 5000 and not step.get("hold_reason", "").strip():
+            raise ValueError(f"Document the long instructional hold at {step['id']} with hold_reason")
+
+
+def phase_hold(step: dict, pacing: Pacing) -> int:
+    duration = max(getattr(pacing, PHASES[step["pause"]]), step.get("hold_ms", 0))
+    caption = visible_caption(step, pacing)
+    if caption:
+        duration = max(duration, 1800, round(1000 * len(caption) / pacing.caption_chars_per_second))
+    return duration
+
+
 class Pacer:
     """Stamp the visible caption anchor and activation from the same recording clock."""
 
@@ -78,13 +99,14 @@ class Pacer:
             self.wait(self.setting.dialog_ms / 1000)
 
     def show(self, step: dict, observe: walkthrough.Gui,
-             dispatch: Callable[[], None] | None = None, *, render: bool = True) -> dict:
+             dispatch: Callable[[], None] | None = None, *, render: bool = True,
+             checked: dict | None = None, settle: bool = True) -> dict:
         phase = step["pause"]
         expected = step.get("before", step["expect"])
-        actual = observe()
+        actual = observe() if checked is None else checked
         if not walkthrough._matches(expected, actual):
             raise ValueError(f"GUI checkpoint failed for {step['id']} before presentation")
-        if phase in {"dialog", "keyboard-entry"}:
+        if settle and phase in {"dialog", "keyboard-entry"}:
             self.wait(self.setting.dialog_ms / 1000)
             actual = observe()
             if not walkthrough._matches(expected, actual):
@@ -92,12 +114,7 @@ class Pacer:
         event = {"id": step["id"], "observed": {key: actual[key] for key in expected}}
         if self.anchor is not None:
             event["ms"] = walkthrough.timestamp(self.anchor)
-        hold_ms = max(getattr(self.setting, PHASES[phase]), step.get("hold_ms", 0))
-        caption = visible_caption(step, self.setting)
-        if render and caption:
-            readable = round(1000 * len(caption) / self.setting.caption_chars_per_second)
-            hold_ms = max(hold_ms, 1800, readable)
-        self.wait(hold_ms / 1000 if render else .12)
+        self.wait(phase_hold(step, self.setting) / 1000 if render else .12)
         if dispatch is not None:
             actual = observe()
             if not walkthrough._matches(expected, actual):

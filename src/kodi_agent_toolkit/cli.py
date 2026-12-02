@@ -138,6 +138,9 @@ def main(argv: list[str] | None = None) -> int:
     for parameter in ("manifest", "events", "receipt", "original", "destination"):
         render_walk.add_argument(parameter, type=Path)
     render_walk.add_argument("--overlay", action="store_true")
+    presentation = walk.add_parser("assess-presentation", help="Audit recorded GUI pacing and subtitle alignment")
+    for parameter in ("manifest", "events", "receipt", "original", "srt"):
+        presentation.add_argument(parameter, type=Path)
     discovery = sub.add_parser("discover")
     discovery.add_argument("directory", type=Path, nargs="?", default=Path("."))
     val = sub.add_parser("validate")
@@ -237,6 +240,9 @@ def main(argv: list[str] | None = None) -> int:
             elif args.walk_action == "deliver":
                 from .walkthrough_delivery import deliver
                 result = deliver(args.take, args.registry)
+            elif args.walk_action == "assess-presentation":
+                result = walks.assess_recording(args.manifest, args.events, args.receipt,
+                                                 args.original, args.srt)
             else:
                 result = walks.render(args.manifest, args.events, args.receipt, args.original,
                                       args.destination, overlay=args.overlay)

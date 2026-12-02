@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from . import video
 from .walkthrough import recording_settings
+from .walkthrough_pacing import check_holds
 from .walkthrough_mcp import defer_stop_signal
 from .walkthrough_run import require_capacity, resolved_plan, select
 
@@ -85,6 +86,7 @@ def start(project: Path, registry: Path, operation: str, take: Path,
         if manifest is None or take.exists() or take.is_symlink():
             raise ValueError("Choose an unused take and checked storyboard")
         plan = resolved_plan(manifest, registry)
+        check_holds(plan)
         settings = recording_settings(plan, seconds=seconds)
         # Reserve time within the 30-minute worker for preparation and processing.
         if settings["seconds"] > 600:

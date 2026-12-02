@@ -67,6 +67,8 @@ def deliver(take: Path, registry: Path) -> dict:
     bundle = take / "review"
     manifest_path = bundle / "walkthrough.json"
     manifest, digest = video.read_plan_with_digest(manifest_path, limit=EVIDENCE_BYTES)
+    if manifest["verification"].get("presentation") == "failed":
+        raise ValueError("This take failed instructional presentation review. Check presentation.json before delivery")
     receipt, receipt_digest = video.read_plan_with_digest(take / "receipt.json")
     if (manifest.get("schema") != SCHEMA
             or manifest["recording"]["sha256"] != receipt["sha256"]

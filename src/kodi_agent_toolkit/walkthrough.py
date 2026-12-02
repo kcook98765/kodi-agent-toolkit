@@ -122,6 +122,8 @@ def validate(plan: dict) -> dict:
         if paced and "select" in actions:
             raise ValueError("Move select to activate with a checked pre-action focus")
         _offset(step.get("hold_ms", 0), "hold")
+        if "hold_reason" in step:
+            _text(step["hold_reason"], "instructional hold reason", 240)
         if "caption" in step:
             caption = _text(step["caption"], "caption", video.MAX_CAPTION)
             video.check_cue(0, caption, [])
@@ -156,7 +158,7 @@ def checkpoint(anchor: str, step: dict, observed: dict[str, str]) -> dict:
 
 
 def replay(plan: dict, gui: Gui, navigate: Navigate, *, anchor: str | None = None,
-           on_checkpoint: Callable[[dict], None] | None = None) -> None:
+           on_checkpoint: Callable[[dict], None] | None = None, record_inputs: bool = False) -> None:
     """Replay authored fixed actions and stop at the first divergent GUI checkpoint."""
     validate(plan)
     if any("actions" not in step for step in plan["steps"]):
@@ -167,29 +169,43 @@ def replay(plan: dict, gui: Gui, navigate: Navigate, *, anchor: str | None = Non
 
     paced = "pacing" in plan
     pacer = Pacer(resolve(plan.get("pacing")), anchor, wait=sleep)
-    for step in plan["steps"]:
-        for action in step["actions"]:
+    steps = plan["steps"]
+    for index, step in enumerate(steps):
+        inputs: list[dict] = []
+
+        def dispatch(action: str) -> None:
+            if anchor is not None and record_inputs:
+                inputs.append({"action": action, "ms": timestamp(anchor)})
             navigate(action)
+
+        for action in step["actions"]:
+            dispatch(action)
             if paced:
                 pacer.navigation()
             else:
                 sleep(.30)
         event = None
         if "before" in step:
-            _wait_gui(gui, step["before"], step["id"])
-            event = pacer.show(step, gui, partial(navigate, step["activate"]),
-                               render=anchor is not None)
+            checked = _wait_gui(gui, step["before"], step["id"])
+            event = pacer.show(step, gui, partial(dispatch, step["activate"]),
+                               render=anchor is not None, checked=checked)
         observed = _wait_gui(gui, step["expect"], step["id"])
         if event is not None:
             event["before_observed"] = event.pop("observed")
             event["observed"] = {field: observed[field] for field in step["expect"]}
-            pacer.transition(event["before_observed"], event["observed"], render=anchor is not None)
+            next_step = steps[index + 1] if index + 1 < len(steps) else {}
+            next_check = next_step.get("before", next_step.get("expect", {}))
+            already_settles = (next_step.get("pause") in {"dialog", "keyboard-entry"}
+                               and not next_step.get("actions") and _matches(next_check, observed))
+            if not already_settles:
+                pacer.transition(event["before_observed"], event["observed"], render=anchor is not None)
         elif "pause" in step:
-            event = pacer.show(step, gui, render=anchor is not None)
+            event = pacer.show(step, gui, render=anchor is not None, checked=observed,
+                               settle=index != 0 or bool(step["actions"]) or step["pause"] == "keyboard-entry")
         elif on_checkpoint is not None and anchor is not None:
             event = checkpoint(anchor, step, observed)
         if on_checkpoint is not None and anchor is not None and event is not None:
-            on_checkpoint(event)
+            on_checkpoint({**event, "inputs": inputs} if record_inputs else event)
         if "pause" not in step:
             sleep(step.get("hold_ms", 0) / 1000)
 
@@ -245,6 +261,17 @@ def _timeline(plan: dict, log: dict, receipt: dict, duration: int) -> list[dict]
             if verified < timing.get("activation_ms", ms):
                 raise ValueError("The recorded observation precedes its checkpoint")
             timing["verified_ms"] = verified
+        if "inputs" in event:
+            inputs = event["inputs"]
+            authored = step.get("actions", []) + ([step["activate"]] if "activate" in step else [])
+            if (not isinstance(inputs, list) or not all(isinstance(item, dict) for item in inputs)
+                    or [item.get("action") for item in inputs] != authored):
+                raise ValueError("Recorded inputs differ from the checked storyboard")
+            bound = timing.get("verified_ms", min(duration - 1, timing.get("activation_ms", ms) + 100))
+            times = [_offset(item.get("ms"), "input dispatch", bound) for item in inputs]
+            if times != sorted(times):
+                raise ValueError("Recorded inputs must follow dispatch order")
+            timing["inputs"] = inputs
         row = {**step, "ms": ms, "observed": event["observed"], **timing}
         if pacing is not None:
             caption = visible_caption(step, pacing)
@@ -299,6 +326,10 @@ def render(manifest: Path, events: Path, receipt_path: Path, original: Path, des
     rows = _timeline(plan, log, receipt, duration)
     srt = _subtitles(rows, duration)
     vtt = _subtitles(rows, duration, vtt=True)
+    from .walkthrough_quality import assess, scan
+
+    visual, timing = scan(original)
+    quality = assess(plan, rows, log, duration, visual, timing, srt)
 
     with TemporaryDirectory(dir=destination.parent) as tmp:
         root = Path(tmp)
@@ -310,6 +341,7 @@ def render(manifest: Path, events: Path, receipt_path: Path, original: Path, des
         _decode(clean)
         (root / "captions.srt").write_text(srt, encoding="utf-8")
         (root / "captions.vtt").write_text(vtt, encoding="utf-8")
+        (root / "presentation.json").write_text(json.dumps(quality, indent=2) + "\n", encoding="utf-8")
         band = 2 * round(CAPTION_BAND_AT_720P * native["height"] / 1440)
         caption_filter = f"subtitles=captions.srt:force_style='{video.CAPTION_STYLES['standard']}'"
         if not overlay:
@@ -356,9 +388,25 @@ def render(manifest: Path, events: Path, receipt_path: Path, original: Path, des
             "captioned": {key: value for key, value in variant.items() if key != "path"}
                          | {"placement": "overlay" if overlay else "below_gui"},
             "verification": {"full_decode": "passed", "checkpoint_alignment": "passed",
-                             "visual_and_playback_review": "pending"},
+                             "visual_and_playback_review": "pending", "presentation": quality["status"]},
         }
         return _install_package(root, destination, "walkthrough.json", summary)
+
+
+def assess_recording(manifest: Path, events: Path, receipt_path: Path, original: Path, srt: Path) -> dict:
+    """Audit an existing take against its actual native source and sidecar."""
+    from .walkthrough_quality import assess, scan
+
+    plan = validate(video.read_plan(manifest))
+    log = video.read_plan(events, limit=EVIDENCE_BYTES)
+    receipt = video.read_plan(receipt_path)
+    capture_binding(receipt, plan, "ready")
+    native = video.verify(original)
+    _receipt_fields(receipt_path, _hash(original), native)
+    duration = round(native["duration"] * 1000)
+    rows = _timeline(plan, log, receipt, duration)
+    visual, timing = scan(original)
+    return assess(plan, rows, log, duration, visual, timing, srt.read_text(encoding="utf-8"))
 
 
 def append_checkpoint(destination: Path, receipt: Path, manifest: Path, identifier: str,

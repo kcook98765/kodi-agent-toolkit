@@ -67,6 +67,11 @@ text for each caption and let Toolkit wrap it to two lines of about
 with `"actions":[]`, `expect` and `"pause":"dialog"` or `"pause":"result"`.
 Use a checked native keyboard entry and confirmation phase when needed.
 
+Keep ordinary waits brief. Explain any authored hold over five seconds in the
+step's `hold_reason`. Review `review/presentation.json` and the complete
+native playback before delivery. A successful capture alone does not qualify
+the presentation.
+
 Use the standard preset when the user gives no presentation preference. Map “quick”
 or “concise” to `concise`, and “for a new user” or “step by step” to `beginner`.
 A request such as “pause for two seconds before selecting” sets `selection_ms` to
