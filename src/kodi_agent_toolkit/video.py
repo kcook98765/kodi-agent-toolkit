@@ -243,16 +243,16 @@ def srt_time(ms: int) -> str:
     return f"{hours:02}:{minutes:02}:{seconds:02},{millis:03}"
 
 
-def read_plan(manifest: Path) -> dict:
-    return read_plan_with_digest(manifest)[0]
+def read_plan(manifest: Path, *, limit: int = 64 * 1024) -> dict:
+    return read_plan_with_digest(manifest, limit=limit)[0]
 
 
-def read_plan_with_digest(manifest: Path) -> tuple[dict, str]:
+def read_plan_with_digest(manifest: Path, *, limit: int = 64 * 1024) -> tuple[dict, str]:
     if not manifest.is_file():
         raise ValueError("Select a regular local composition plan or receipt")
     with manifest.open("rb") as file:
-        raw = file.read(64 * 1024 + 1)
-    if len(raw) > 64 * 1024:
+        raw = file.read(limit + 1)
+    if len(raw) > limit:
         raise ValueError("Composition manifest exceeds its size limit")
     plan = json.loads(raw)
     if not isinstance(plan, dict):

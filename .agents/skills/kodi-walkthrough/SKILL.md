@@ -15,8 +15,8 @@ reference material.
 ## From a new request to private review
 
 Run these commands through the operator's `kodi-walkthrough` launcher in
-the configured project. Use a 360-second timeout for exploration and
-capture. Report a capacity or storage refusal with its operator action.
+the configured project. Keep exploration bounded. Start long work as a
+supervised execution and monitor it with short status calls. Report a capacity or storage refusal with its operator action.
 The site operator manages recording limits and retained assets.
 
 1. Run `kodi-walkthrough environments`. Read the
@@ -36,17 +36,26 @@ The site operator manages recording limits and retained assets.
    `caption_language`, `"environment":{"site":"NAME"}`,
    `"pacing":{"preset":"standard"}`, `start` and `steps`. Set
    `start_addon` to the same optional launch ID. Use the native observed
-   `window`, `focus` and `skin` for checkpoints.
-4. Run `kodi-walkthrough run PLAN.json take-NAME --seconds 120`
-   with an unused output name and a duration budget longer than the
-   rehearsed procedure. It validates, rehearses, resets, captures, exports
-   and releases. Check the exported manifest and result image. Correct
-   a failed observation using native exploration and retry in a new folder.
+   `window`, `focus` and `skin` for checkpoints. Preserve the original safe
+   request in `original_request` when practical. Keep the verified storyboard
+   with its take and edit a fresh project-root copy for revisions.
+4. Run `kodi-walkthrough start PLAN.json take-NAME --seconds 120`
+   with an unused output name and a capture budget longer than the
+   rehearsed procedure. Retain the execution ID and use
+   `kodi-walkthrough status ID` at least every three minutes until it ends.
+   `kodi-walkthrough cancel ID` stops the job. The worker validates, rehearses,
+   resets, captures, releases the slot, then exports and processes the files.
+   Check the exported manifest and result image. Use
+   `kodi-walkthrough recover take-NAME` if the source and completed timeline
+   survived a processing failure. Report a partial capture as partial.
 5. Run `kodi-walkthrough deliver take-NAME` after checking
-   the native outcome and the recording for sensitive content. Delivery
-   checks decode, seeking and integrity before submitting both variants.
+   the native outcome and the recording for sensitive content. Poll the
+   delivery execution ID. Delivery checks decode, seeking and integrity
+   before submitting both variants. Ask the operator to reconcile an
+   ambiguous upload outcome before requesting another delivery.
    Return the two private URLs from its receipt and the project paths for
-   SRT and WebVTT. Use the file reader if more information is needed.
+   the take and companions. The operator can archive these as a reusable
+   walkthrough bundle. Use the file reader if more information is needed.
 
 For each important selection, use an `id`, `instruction`, `caption`,
 `actions` containing the preceding navigation, `before` for the focused

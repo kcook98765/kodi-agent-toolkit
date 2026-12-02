@@ -31,18 +31,31 @@ def _command(arguments: list[str]) -> list[str]:
     take = sub.add_parser("run")
     take.add_argument("manifest")
     take.add_argument("destination")
-    take.add_argument("--seconds", type=int, default=120)
+    take.add_argument("--seconds", type=int)
+    queued = sub.add_parser("start")
+    queued.add_argument("manifest")
+    queued.add_argument("destination")
+    queued.add_argument("--seconds", type=int)
+    for operation in ("status", "cancel"):
+        sub.add_parser(operation).add_argument("id")
+    sub.add_parser("recover").add_argument("take")
     review = sub.add_parser("deliver")
     review.add_argument("take")
     args = parser.parse_args(arguments)
     if args.action == "environments":
         return ["environments"]
-    if args.action == "run":
+    if args.action in {"run", "start"}:
         plan = _path(args.manifest, suffix=".json")
         if not plan.is_file() or plan.name == "opencode.json":
             raise ValueError("Save the storyboard as a new project-local JSON file")
-        return ["run", str(plan), str(_path(args.destination, prefix="take-")),
-                "--seconds", str(args.seconds)]
+        command = [args.action, str(plan), str(_path(args.destination, prefix="take-"))]
+        if args.seconds is not None:
+            command.extend(["--seconds", str(args.seconds)])
+        return command
+    if args.action in {"status", "cancel"}:
+        return [args.action, args.id]
+    if args.action == "recover":
+        return ["recover", str(_path(args.take, prefix="take-"))]
     if args.action == "deliver":
         source = _path(args.take, prefix="take-")
         package = source / "review"
@@ -71,6 +84,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="operator-configured walkthrough launcher")
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--registry", type=Path, required=True)
+    parser.add_argument("--supervised", action="store_true")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     settings = parser.parse_args()
     if Path.cwd().resolve() != settings.project.resolve(strict=True):
@@ -79,6 +93,30 @@ def main() -> int:
         command = _command(settings.command[1:] if settings.command[:1] == ["--"] else settings.command)
     except ValueError as error:
         parser.error(str(error))
+    if command[0] in {"start", "status", "cancel", "recover"} or (
+            command[0] == "deliver" and settings.supervised):
+        from . import walkthrough_jobs
+        import json
+
+        project = settings.project.resolve()
+        registry = settings.registry.resolve()
+        try:
+            action = command[0]
+            if action == "start":
+                result = walkthrough_jobs.start(project, registry, "capture", Path(command[2]),
+                                                 manifest=Path(command[1]),
+                                                 seconds=int(command[4]) if len(command) > 3 else None)
+            elif action in {"status", "cancel"}:
+                result = walkthrough_jobs.status(project, registry, command[1], cancel=action == "cancel")
+            else:
+                take = Path(command[1])
+                if not take.is_dir() or take.is_symlink():
+                    raise ValueError("Choose a retained project take")
+                result = walkthrough_jobs.start(project, registry, action, take)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
     original = signal.getsignal(signal.SIGTERM)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:

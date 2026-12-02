@@ -1,17 +1,20 @@
 """Select and run a walkthrough on an operator-assigned isolated Lab slot."""
 
 from contextlib import contextmanager
+from collections.abc import Callable
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
 from . import video
-from .walkthrough import ACTIONS, _wait_gui, replay, validate
+from .walkthrough import ACTIONS, _wait_gui, recording_settings, replay, validate
 from .walkthrough_mcp import (
-    ManagedGui, _write_json, capture_replay, verify_environment, verify_live_environment,
+    ManagedGui, _write_json, capture_replay, collect_capture, defer_stop_signal,
+    verify_environment, verify_live_environment,
 )
 
 REGISTRY_SCHEMA = "kodi-toolkit-walkthrough-sites-v1"
@@ -85,28 +88,40 @@ def select(path: Path, environment: dict) -> dict:
                 and (not environment.get("baseline") or environment["baseline"] == candidate["baseline"])):
             matches.append(candidate)
     if len(matches) != 1:
-        raise ValueError("Exactly one reviewed isolated slot must match the requested environment")
+        raise ValueError("Exactly one approved slot must match the Kodi runtime, packages, library and baseline. "
+                         "Review compatibility before qualifying a changed environment")
     return matches[0]
 
 
-def run(manifest: Path, registry: Path, destination: Path, preset: str, seconds: int) -> dict:
+def resolved_plan(manifest: Path, registry: Path) -> dict:
     plan = video.read_plan(manifest)
     environment = plan.get("environment")
     if isinstance(environment, dict) and environment.keys() == {"site"}:
         target = named_target(registry, environment["site"])
         plan["environment"] = {**target["environment"], "baseline": target["baseline"]}
+    validate(plan)
+    return plan
+
+
+def run(manifest: Path, registry: Path, destination: Path, preset: str | None, seconds: int | None,
+        *, stage: Callable[[str], None] = lambda _: None) -> dict:
+    plan = resolved_plan(manifest, registry)
+    settings = recording_settings(plan, preset, seconds)
+    plan["recording_settings"] = settings
     with TemporaryDirectory(dir=destination.parent) as temporary:
         resolved = Path(temporary) / "resolved-plan.json"
         _write_json(resolved, plan)
-        result = _run_resolved(resolved, registry, destination, preset, seconds)
-    _write_json(destination / "resolved-plan.json", plan)
-    return result
+        return _run_resolved(resolved, registry, destination, settings["preset"], settings["seconds"], stage=stage)
 
 
-def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str, seconds: int) -> dict:
-    limit = {"demonstration": 1800, "hd-demonstration": 600}.get(preset)
-    if limit is None or not 1 <= seconds <= limit:
-        raise ValueError("Choose a duration within the selected Lab recording preset’s limit")
+def recover(destination: Path, registry: Path) -> dict:
+    plan = validate(video.read_plan(destination / "resolved-plan.json"))
+    target = select(registry, plan["environment"])
+    return collect_capture(destination, target["endpoint"], registry.parent / target["token_file"])
+
+
+def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str, seconds: int,
+                  *, stage: Callable[[str], None] = lambda _: None) -> dict:
     plan = validate(video.read_plan(manifest))
     if any("actions" not in step for step in plan["steps"]):
         raise ValueError("Unattended capture needs a fully checked action plan")
@@ -117,6 +132,7 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
         raise ValueError("Choose an unused take directory")
     display = "1280x720" if preset == "hd-demonstration" else "640x360"
     started = monotonic()
+    stage("preparing")
     with assigned_slot(registry, target, generation) as gui:
         def restore() -> None:
             restore_slot(gui, target, display)
@@ -127,21 +143,28 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
 
         restore()
         prepared = monotonic()
+        stage("rehearsing")
         replay(plan, gui.gui, gui.navigate)
         rehearsed = monotonic()
+        stage("resetting")
         gui._call("managed_stop", generation=generation)
         restore()
         reset = monotonic()
         require_capacity(target)
+        stage("recording")
         result = capture_replay(manifest, target["endpoint"], registry.parent / target["token_file"],
-                                destination, preset, seconds)
+                                destination, preset, seconds, render_take=False)
         recorded = monotonic()
+    released = monotonic()
+    stage("processing")
+    result.update(recover(destination, registry))
     result["preparation"] = {"site": target["name"], "baseline": target["baseline"]}
     result["seconds"] = {"prepare": round(prepared - started, 2),
                          "rehearse": round(rehearsed - prepared, 2),
                          "reset": round(reset - rehearsed, 2),
-                         "record_and_export": round(recorded - reset, 2),
-                         "stop_and_release": round(monotonic() - recorded, 2),
+                         "record": round(recorded - reset, 2),
+                         "stop_and_release": round(released - recorded, 2),
+                         "export_and_process": round(monotonic() - released, 2),
                          "total": round(monotonic() - started, 2)}
     return result
 
@@ -150,16 +173,48 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
 def assigned_slot(registry: Path, target: dict, generation: str):
     endpoint = target["endpoint"]
     baseline = target["baseline"]
-    lock = registry.parent / (".walkthrough-" + sha256(endpoint.encode()).hexdigest()[:12])
+    marker = registry.parent / (".walkthrough-" + sha256(endpoint.encode()).hexdigest()[:12])
+    with slot_lock(marker):
+        yield from _owned_slot(registry, target, generation, endpoint, baseline)
+
+
+@contextmanager
+def slot_lock(marker: Path):
     until = monotonic() + 90
-    while True:
+    if os.name != "posix":
+        while True:
+            try:
+                marker.mkdir(mode=0o700)
+                break
+            except FileExistsError as error:
+                if monotonic() >= until:
+                    raise ValueError("The assigned walkthrough slot is in use") from error
+                sleep(.5)
         try:
-            lock.mkdir(mode=0o700)
-            break
-        except FileExistsError as error:
-            if monotonic() >= until:
-                raise ValueError("The assigned walkthrough slot is in use. Retry once it is available.") from error
-            sleep(.5)
+            yield
+        finally:
+            marker.rmdir()
+        return
+    import fcntl
+
+    fd = os.open(marker.with_suffix(".lock"), os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        while True:
+            try:
+                if marker.exists():
+                    raise BlockingIOError("A prior launcher marker is present")
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError as error:
+                if monotonic() >= until:
+                    raise ValueError("The assigned walkthrough slot is in use") from error
+                sleep(.5)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _owned_slot(registry: Path, target: dict, generation: str, endpoint: str, baseline: str):
     gui = None
     acquired = False
     try:
@@ -172,12 +227,14 @@ def assigned_slot(registry: Path, target: dict, generation: str):
         snapshots = gui._call("managed_snapshot_list", include_capacity="true")
         if baseline not in {item["name"] for item in snapshots["snapshots"]}:
             raise ValueError("The designated credential cannot see the reviewed reset baseline")
-        gui._call("managed_acquire")
-        acquired = True
+        with defer_stop_signal():
+            gui._call("managed_acquire")
+            acquired = True
         yield gui
     finally:
         try:
             if gui is not None and acquired:
+                gui.connection.close()
                 try:
                     gui._call("managed_stop", generation=generation)
                 finally:
@@ -185,12 +242,13 @@ def assigned_slot(registry: Path, target: dict, generation: str):
         finally:
             if gui is not None:
                 gui.connection.close()
-            lock.rmdir()
 
 
 def restore_slot(gui: ManagedGui, target: dict, display: str) -> None:
-    gui._call("managed_snapshot_load", generation=gui.generation, name=target["baseline"])
-    gui._call("managed_start", generation=gui.generation, display=display)
+    with defer_stop_signal():
+        gui._call("managed_snapshot_load", generation=gui.generation, name=target["baseline"])
+    with defer_stop_signal():
+        gui._call("managed_start", generation=gui.generation, display=display)
 
 
 def explore(registry: Path, site: str, actions: list[str], screenshot: Path | None = None,

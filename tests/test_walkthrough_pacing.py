@@ -104,5 +104,5 @@ class PacingTests(unittest.TestCase):
                 run(root / "plan", root / registry, root / "out", "hd-demonstration", 60)
             calls = [item.args[0] for item in call.call_args_list]
             self.assertEqual(calls[-2:], ["managed_stop", "managed_release"])
-            self.assertFalse(list(root.iterdir()))
+            self.assertFalse([p for p in root.iterdir() if p.suffix != ".lock"])
             capture.assert_not_called()

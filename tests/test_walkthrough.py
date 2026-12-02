@@ -97,6 +97,34 @@ class WalkthroughTest(unittest.TestCase):
             download.assert_not_called()
             self.assertEqual(video.read_plan(out / "receipt.json"), final)
 
+    def test_recorder_expiring_during_the_replay_leaves_no_complete_timeline(self):
+        plan = sample()
+        for step in plan["steps"]:
+            step["actions"] = []
+        active = {"state": "recording", "recording": "a" * 32, "generation": "omega",
+                  "incarnation": "b" * 64, "started_at": "2026-12-01T12:00:00+00:00"}
+        final = {**active, "state": "ready"}
+        with (
+            TemporaryDirectory() as tmp,
+            patch("kodi_agent_toolkit.walkthrough_mcp.verify_environment"),
+            patch("kodi_agent_toolkit.walkthrough_mcp.ManagedGui") as gui,
+            patch("kodi_agent_toolkit.walkthrough_mcp.replay"),
+        ):
+            root = Path(tmp)
+            manifest, out = root / "plan.json", root / "take"
+            manifest.write_text(json.dumps(plan))
+            mock = gui.return_value
+            mock.gui.return_value = plan["start"]
+            mock._call.return_value = active
+            mock.recording_status.side_effect = [active, final]
+            with self.assertRaisesRegex(ValueError, "recorder stopped"):
+                capture_replay(manifest, "http://127.0.0.1/mcp", root / "token",
+                               out, "hd-demonstration", 30)
+            mock._call.assert_called_once_with("managed_recording_start", generation="omega",
+                                               preset="hd-demonstration", seconds="30")
+            self.assertFalse((out / "events.json").exists())
+            self.assertEqual(video.read_plan(out / "receipt.json"), final)
+
     def test_verify_environment_checks_native_versions_and_mounted_pack(self):
         plan = sample()
         plan["environment"]["skin"]["version"] = "4.0.0"
