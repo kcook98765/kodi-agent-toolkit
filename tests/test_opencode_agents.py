@@ -64,6 +64,9 @@ class OpenCodeAgentBoundaryTests(unittest.TestCase):
             "*": "deny",
             "kodi-walkthrough environments": "allow",
             "kodi-walkthrough explore *": "allow",
-            "kodi-walkthrough run *": "allow",
+            "kodi-walkthrough start *": "allow",
+            "kodi-walkthrough status *": "allow",
+            "kodi-walkthrough cancel *": "allow",
+            "kodi-walkthrough recover *": "allow",
             "kodi-walkthrough deliver *": "allow",
         })

@@ -92,7 +92,7 @@ class AutonomyTests(unittest.TestCase):
             ):
                 self.fail("full site was admitted")
             gui.assert_not_called()
-            self.assertFalse(list(root.iterdir()))
+            self.assertFalse([p for p in root.iterdir() if p.suffix != ".lock"])
 
     def test_launcher_rejects_path_escape_and_registry_override(self):
         for args in (["run", "../plan.json", "take-safe"],

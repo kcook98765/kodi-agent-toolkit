@@ -68,6 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     produce.add_argument("destination", type=Path, help="New private output directory")
     walkthrough = sub.add_parser("walkthrough", help="Check and render a native Kodi walkthrough")
     walk = walkthrough.add_subparsers(dest="walk_action", required=True)
+    walk_install = walk.add_parser("install", help="Create a dedicated operator-bound OpenCode project")
+    walk_install.add_argument("project", type=Path)
+    walk_install.add_argument("--registry", required=True, type=Path)
+    walk_install.add_argument("--source", required=True, type=Path, help="Matching released Toolkit checkout")
     check = walk.add_parser("validate", help="Validate the storyboard and environment manifest")
     check.add_argument("manifest", type=Path)
     checkpoint = walk.add_parser("checkpoint", help="Timestamp a verified GUI observation")
@@ -173,7 +177,10 @@ def main(argv: list[str] | None = None) -> int:
             from . import walkthrough as walks
             from .video import read_plan
 
-            if args.walk_action == "validate":
+            if args.walk_action == "install":
+                from .walkthrough_install import install
+                result = install(args.project, args.registry, args.source)
+            elif args.walk_action == "validate":
                 result = walks.validate(read_plan(args.manifest))
             elif args.walk_action == "checkpoint":
                 observed = {key: getattr(args, key) for key in ("window", "focus", "skin")

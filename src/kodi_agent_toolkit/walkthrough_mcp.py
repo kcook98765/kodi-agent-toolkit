@@ -1,14 +1,18 @@
 """Fixed managed GUI adapter for deterministic local walkthrough replay."""
 
 import base64
+from contextlib import contextmanager
 import http.client
 import json
+import os
+import signal
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from urllib.parse import urlsplit
 
 from . import video
-from .walkthrough import capture_binding, replay, validate
+from .walkthrough import capture_binding, replay, timestamp, validate
 
 MAX_REPLY = 256 * 1024
 
@@ -196,11 +200,22 @@ def _write_json(path: Path, value: dict) -> None:
         stream.write((json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode())
 
 
-def capture_replay(manifest: Path, endpoint: str, token_file: Path, destination: Path,
-                   preset: str, seconds: int) -> dict:
-    """Drive one previously rehearsed take on still-owned Kodi and retain its original."""
-    from .walkthrough import render
+@contextmanager
+def defer_stop_signal():
+    """Keep the identity of an acquired lease or recording through cooperative TERM."""
+    if not hasattr(signal, "pthread_sigmask"):
+        yield
+        return
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
+
+def capture_replay(manifest: Path, endpoint: str, token_file: Path, destination: Path,
+                   preset: str, seconds: int, *, render_take: bool = True) -> dict:
+    """Drive one previously rehearsed take on still-owned Kodi and retain its original."""
     limits = {"demonstration": 1800, "hd-demonstration": 600}
     if preset not in limits or not 1 <= seconds <= limits[preset]:
         raise ValueError("Choose a duration within the selected Lab recording preset’s limit")
@@ -210,31 +225,107 @@ def capture_replay(manifest: Path, endpoint: str, token_file: Path, destination:
     generation = plan["environment"]["generation"]
     verified = verify_environment(manifest, endpoint, token_file)
     destination.mkdir(mode=0o700)
+    _write_json(destination / "resolved-plan.json", plan)
     gui = ManagedGui(endpoint, token_file, generation)
     try:
         gui.connect()
         observed = gui.gui()
         if any(observed.get(key) != value for key, value in plan["start"].items()):
             raise ValueError("Walkthrough starting GUI state did not match")
-        start = gui._call("managed_recording_start", generation=generation,
-                          preset=preset, seconds=str(seconds))
-        identifier = start["recording"]
+        identifier = None
+        ended = None
         try:
-            _write_json(destination / "start.json", start)
+            with defer_stop_signal():
+                start = gui._call("managed_recording_start", generation=generation,
+                                  preset=preset, seconds=str(seconds))
+                identifier = start["recording"]
+                _write_json(destination / "start.json", start)
             state = _wait_recording(gui, identifier, "recording")
             binding = capture_binding(state, plan, "recording")
             events: list[dict] = []
-            replay(plan, gui.gui, gui.navigate, anchor=binding["started_at"],
-                   on_checkpoint=events.append)
-            _write_json(destination / "events.json", {**binding, "events": events})
+            with (destination / "checkpoints.jsonl").open("x", encoding="utf-8") as journal:
+                def persist(row: dict) -> None:
+                    journal.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    journal.flush()
+                    os.fsync(journal.fileno())
+
+                def checkpoint(row: dict) -> None:
+                    verified = {**row, "verified_ms": timestamp(binding["started_at"])}
+                    persist(verified)
+                    events.append(verified)
+
+                persist(binding)
+                replay(plan, gui.gui, gui.navigate, anchor=binding["started_at"],
+                       on_checkpoint=checkpoint)
+                ended = gui.recording_status(identifier)
+                if ended.get("state") != "recording":
+                    raise ValueError("The recorder stopped before the full replay was verified")
+                if capture_binding(ended, plan, "recording") != binding:
+                    raise ValueError("The final replay observation belongs to a different recording")
+                _write_json(destination / "events.json", {**binding, "events": events})
         finally:
-            gui._call("managed_recording_stop", recording=identifier)
-            final = _wait_recording(gui, identifier, "ready")
-            _write_json(destination / "receipt.json", final)
+            if identifier is not None:
+                final = ended
+                if final is None or final.get("state") != "ready":
+                    gui._call("managed_recording_stop", recording=identifier)
+                    final = _wait_recording(gui, identifier, "ready")
+                _write_json(destination / "receipt.json", final)
     finally:
         gui.connection.close()
+    result = {"environment": verified, "recording": identifier}
+    if render_take:
+        result.update(collect_capture(destination, endpoint, token_file))
+    return result
+
+
+def collect_capture(destination: Path, endpoint: str, token_file: Path) -> dict:
+    """Retrieve the matched source and finish only a verified complete timeline."""
+    from .media_production import _hash
+    from .walkthrough import render
+
+    manifest = destination / "resolved-plan.json"
+    plan = validate(video.read_plan(manifest))
+    start = video.read_plan(destination / "start.json")
+    identifier = start["recording"]
+    if not video.ID_PATTERN.fullmatch(identifier):
+        raise ValueError("Use the retained Lab recording ID")
+    receipt = destination / "receipt.json"
     original = destination / "original.mp4"
-    video.download(endpoint, token_file, identifier, final["sha256"], original)
-    rendered = render(manifest, destination / "events.json", destination / "receipt.json",
-                      original, destination / "review")
-    return {"environment": verified, "recording": identifier, "manifest": rendered["manifest"]}
+    if receipt.exists():
+        final = video.read_plan(receipt)
+    else:
+        gui = ManagedGui(endpoint, token_file, plan["environment"]["generation"])
+        try:
+            gui.connect()
+            final = gui.recording_status(identifier)
+        finally:
+            gui.connection.close()
+    capture_binding(final, plan, "ready")
+    if any(start.get(key) != final.get(key) for key in ("recording", "generation", "incarnation")):
+        raise ValueError("The finalized recording does not match the capture start")
+    if not receipt.exists():
+        _write_json(receipt, final)
+    if not original.exists():
+        video.download(endpoint, token_file, identifier, final["sha256"], original)
+    if original.is_symlink() or _hash(original) != final["sha256"]:
+        raise ValueError("The local source differs from the finalized recording")
+    events = destination / "events.json"
+    if not events.is_file():
+        return {"state": "partial", "recording": identifier, "original": str(original),
+                "reason": "No completed checkpoint timeline. Retain native source and observed prefix."}
+    review = destination / "review"
+    if review.exists():
+        summary = video.read_plan(review / "walkthrough.json")
+        hashes = summary["provenance"]
+        if (summary["recording"]["sha256"] != final["sha256"]
+                or summary["recording"]["receipt_sha256"] != video.read_plan_with_digest(receipt)[1]
+                or hashes["plan_sha256"] != video.read_plan_with_digest(manifest)[1]
+                or hashes["events_sha256"] != video.read_plan_with_digest(events)[1]
+                or any(_hash(review / item["file"]) != item["sha256"] for item in summary["assets"])):
+            raise ValueError("Existing review files differ from the verified take")
+        return {"state": "complete", "recording": identifier, "manifest": str(review / "walkthrough.json")}
+    with TemporaryDirectory(dir=destination) as temporary:
+        staged = Path(temporary) / "review"
+        render(manifest, events, receipt, original, staged)
+        staged.rename(review)
+    return {"state": "complete", "recording": identifier, "manifest": str(review / "walkthrough.json")}

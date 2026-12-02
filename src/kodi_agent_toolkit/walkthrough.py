@@ -219,6 +219,11 @@ def _timeline(plan: dict, log: dict, receipt: dict, duration: int) -> list[dict]
             timing = {"activation_ms": activated, "before_observed": event["before_observed"]}
         if rows and rows[-1].get("activation_ms", -1) >= ms:
             raise ValueError("The next checkpoint precedes the previous activation")
+        if "verified_ms" in event:
+            verified = _offset(event["verified_ms"], "observed outcome", duration - 1)
+            if verified < timing.get("activation_ms", ms):
+                raise ValueError("The recorded observation precedes its checkpoint")
+            timing["verified_ms"] = verified
         row = {**step, "ms": ms, "observed": event["observed"], **timing}
         if pacing is not None:
             caption = visible_caption(step, pacing)
