@@ -171,8 +171,8 @@ def replay(plan: dict, gui: Gui, navigate: Navigate, *, anchor: str | None = Non
             sleep(step.get("hold_ms", 0) / 1000)
 
 
-def _wait_gui(gui: Gui, expected: dict, identifier: str) -> dict[str, str]:
-    deadline = monotonic() + 3
+def _wait_gui(gui: Gui, expected: dict, identifier: str, *, timeout: int = 3) -> dict[str, str]:
+    deadline = monotonic() + timeout
     while not _matches(expected, observed := gui()):
         if monotonic() >= deadline:
             raise ValueError(f"GUI checkpoint failed for {identifier}")

@@ -81,7 +81,8 @@ class PacingTests(unittest.TestCase):
         registry = Path("registry")
         target = {"name": "fixture", "baseline": "stock", "endpoint": "http://localhost/mcp",
                   "token_file": "private"}
-        plan = {"environment": {"generation": "omega"}, "steps": [{"actions": []}]}
+        plan = {"environment": {"generation": "omega"}, "start": {"window": "Home"},
+                "steps": [{"actions": []}]}
         with (
             TemporaryDirectory() as tmp,
             patch("kodi_agent_toolkit.walkthrough_run.video.read_plan", return_value=plan),
@@ -93,6 +94,7 @@ class PacingTests(unittest.TestCase):
             patch("kodi_agent_toolkit.walkthrough_run.capture_replay") as capture,
         ):
             root = Path(tmp)
+            adapter.return_value.gui.return_value = plan["start"]
             call = adapter.return_value._call
             responses = {"managed_status": {"state": "stopped", "owner": None},
                          "managed_snapshot_list": {"snapshots": [{"name": "stock"}]}}

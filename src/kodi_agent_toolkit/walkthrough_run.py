@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import video
-from .walkthrough import replay, validate
+from .walkthrough import _wait_gui, replay, validate
 from .walkthrough_mcp import ManagedGui, _write_json, capture_replay, verify_environment
 
 REGISTRY_SCHEMA = "kodi-toolkit-walkthrough-sites-v1"
@@ -101,6 +101,7 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
         def restore() -> None:
             gui._call("managed_snapshot_load", generation=generation, name=baseline)
             gui._call("managed_start", generation=generation, display=display)
+            _wait_gui(gui.gui, plan["start"], "initial GUI", timeout=12)
 
         started = True
         restore()
