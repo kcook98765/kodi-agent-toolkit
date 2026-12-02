@@ -9,12 +9,22 @@ class PresentationQualityTests(unittest.TestCase):
         black = bytes(FRAME_BYTES)
         clock = bytearray(black)
         for y in range(4):
-            clock[y * WIDTH + 112:y * WIDTH + 120] = bytes([255]) * 8
+            clock[y * WIDTH + 172:y * WIDTH + 180] = bytes([255]) * 8
         focus = bytearray(black)
         focus[40 * WIDTH:40 * WIDTH + 32] = bytes([255]) * 32
         frames = [(0, black), (200, bytes(clock)), (400, bytes(clock)),
                   (600, bytes(focus)), (800, black), (1000, bytes(focus)), (1200, bytes(focus))]
         self.assertEqual(changes(frames), [1000])
+
+    def test_visible_text_change_is_distinct_from_a_blinking_caret(self):
+        black = bytes(FRAME_BYTES)
+        caret = bytearray(black)
+        text = bytearray(black)
+        for y in range(20, 24):
+            caret[y * WIDTH + 90] = 255
+            text[y * WIDTH + 90:y * WIDTH + 94] = bytes([255]) * 4
+        self.assertEqual(changes([(0, black), (200, bytes(caret)), (400, bytes(caret)),
+                                  (600, bytes(text)), (800, bytes(text))]), [600])
 
     def test_before_slot_admission_long_explicit_waits_require_reason(self):
         step = {"id": "hold", "hold_ms": 49_000}

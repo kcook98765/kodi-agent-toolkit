@@ -10,19 +10,30 @@ from tempfile import TemporaryFile
 
 from .walkthrough_pacing import phase_hold, requested_hold, resolve
 
-WIDTH, HEIGHT = 128, 72
+WIDTH, HEIGHT = 192, 108
 FRAME_BYTES = WIDTH * HEIGHT
 WARN_MS = 5000
 FAIL_MS = 10000
 # The Kodi header clock is cosmetic. Mask its common corner in the native
 # picture, before caption composition, without masking the home focus row.
 PIXELS = [yx for yx in range(FRAME_BYTES)
-          if not (yx // WIDTH < 7 and yx % WIDTH >= 104)]
+          if not (yx // WIDTH < 11 and yx % WIDTH >= 156)]
 
 
 def _changed(left: bytes, right: bytes) -> bool:
-    delta = sum(abs(left[index] - right[index]) >= 22 for index in PIXELS)
-    return delta >= 16
+    points = []
+    for index in PIXELS:
+        if abs(left[index] - right[index]) >= 22:
+            points.append(index)
+            if len(points) >= 30:
+                return True
+    # A letter entering or leaving a checked field can move very few pixels.
+    # Use a compact difference wider than a blinking single-column caret.
+    if len(points) < 6:
+        return False
+    columns = [point % WIDTH for point in points]
+    rows = [point // WIDTH for point in points]
+    return 3 <= max(columns) - min(columns) <= 64 and 1 <= max(rows) - min(rows) <= 16
 
 
 def changes(frames: Iterable[tuple[int, bytes]]) -> list[int]:
