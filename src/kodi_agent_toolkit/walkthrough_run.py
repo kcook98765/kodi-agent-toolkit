@@ -168,7 +168,9 @@ def _run_resolved(manifest: Path, registry: Path, destination: Path, preset: str
                          "stop_and_release": round(released - recorded, 2),
                          "export_and_process": round(monotonic() - released, 2),
                          "total": round(monotonic() - started, 2)}
-    return result
+    from .walkthrough_archive import publish_if_configured
+
+    return publish_if_configured(destination, registry, result)
 
 
 @contextmanager

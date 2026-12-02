@@ -73,6 +73,9 @@ def main(argv: list[str] | None = None) -> int:
     walk_install.add_argument("--registry", required=True, type=Path)
     walk_install.add_argument("--source", required=True, type=Path, help="Matching released Toolkit checkout")
     walk_install.add_argument("--replace", action="store_true", help="Replace an idle dedicated project's installation")
+    archive = walk.add_parser("archive", help="Export a complete package to the operator-configured Lab archive")
+    archive.add_argument("take", type=Path)
+    archive.add_argument("--site", required=True, type=Path, help="Kodi Lab site archive configuration")
     bundle = walk.add_parser("bundle", help="Save, load or revise a reusable walkthrough")
     bundle_actions = bundle.add_subparsers(dest="bundle_action", required=True)
     bundle_save = bundle_actions.add_parser("save", help="Archive a private take or storyboard")
@@ -81,6 +84,9 @@ def main(argv: list[str] | None = None) -> int:
     for action in (bundle_save, bundle_load, bundle_edit):
         action.add_argument("source", type=Path)
         action.add_argument("destination", type=Path)
+    for action in (bundle_save, bundle_load):
+        action.add_argument("--require-complete", action="store_true",
+                            help="Require the self-contained portable media archive contract")
     bundle_save.add_argument("--include-video", action="store_true", help="Include the native and derived media")
     bundle_save.add_argument("--original", type=Path, help="Native source matching the retained receipt")
     bundle_save.add_argument("--request-file", type=Path, help="Full original request as private UTF-8 text")
@@ -199,13 +205,17 @@ def main(argv: list[str] | None = None) -> int:
             if args.walk_action == "install":
                 from .walkthrough_install import install
                 result = install(args.project, args.registry, args.source, replace=args.replace)
+            elif args.walk_action == "archive":
+                from .walkthrough_archive import publish
+                result = publish(args.take, args.site)
             elif args.walk_action == "bundle":
                 from . import walkthrough_bundle as bundle
                 if args.bundle_action == "save":
                     result = bundle.save(args.source, args.destination, include_video=args.include_video,
-                                         original=args.original, request=args.request_file, previous=args.previous)
+                                         original=args.original, request=args.request_file, previous=args.previous,
+                                         require_complete=args.require_complete)
                 elif args.bundle_action == "load":
-                    result = bundle.load(args.source, args.destination)
+                    result = bundle.load(args.source, args.destination, require_complete=args.require_complete)
                 else:
                     result = bundle.reprocess(args.source, args.storyboard, args.destination,
                                               original=args.original, overlay=args.overlay)
