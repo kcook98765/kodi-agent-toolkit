@@ -66,6 +66,7 @@ def submit_media(
     *,
     title: str | None = None,
     web_origin: str | None = None,
+    expected_sha256: str | None = None,
 ) -> dict[str, str | int]:
     """Send exact bytes and validate the bounded server receipt."""
     target = _http_url(endpoint)
@@ -88,6 +89,9 @@ def submit_media(
             "Use a short readable review name with letters, numbers and spaces"
         )
     data = _read_source(source, maximum)
+    digest = hashlib.sha256(data).hexdigest()
+    if expected_sha256 is not None and expected_sha256 != digest:
+        raise ValueError("The selected copy does not match the verified export digest")
     with token_file.open(encoding="ascii") as credential:
         token = credential.read(513).strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
@@ -100,7 +104,6 @@ def submit_media(
     assert target.hostname is not None
     connection = connection_type(target.hostname, target.port, timeout=55)
     try:
-        digest = hashlib.sha256(data).hexdigest()
         connection.request(
             "POST",
             target.path,

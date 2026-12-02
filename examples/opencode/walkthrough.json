@@ -1,0 +1,38 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agent": {
+    "Kodi Walkthrough": {
+      "mode": "primary",
+      "description": "Produce verified private Kodi GUI walkthroughs on isolated Kodi Lab",
+      "prompt": "Load kodi-walkthrough. Research the requested procedure, use the assigned walkthrough launcher to explore an isolated Kodi Lab, and author a checked storyboard when needed. Rehearse, restore, capture and verify the actual GUI. Deliver through the assigned private Media Review site.",
+      "permission": {
+        "*": "deny",
+        "external_directory": "deny",
+        "read": "allow",
+        "glob": "allow",
+        "grep": "allow",
+        "question": "allow",
+        "edit": {
+          "*": "deny",
+          "*.json": "allow",
+          "take-*/*": "deny",
+          "**/take-*/*": "deny",
+          "opencode.json": "deny",
+          "**/opencode.json": "deny"
+        },
+        "skill": {
+          "*": "deny",
+          "kodi-walkthrough": "allow",
+          "kodi-mcp-testing": "allow"
+        },
+        "bash": {
+          "*": "deny",
+          "kodi-walkthrough environments": "allow",
+          "kodi-walkthrough explore *": "allow",
+          "kodi-walkthrough run *": "allow",
+          "kodi-walkthrough deliver *": "allow"
+        }
+      }
+    }
+  }
+}

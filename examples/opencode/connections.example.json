@@ -27,6 +27,15 @@
         "Authorization": "Bearer {env:KODI_LAB_EXTERNAL_DEV_TOKEN}"
       },
       "enabled": false
+    },
+    "kodi_lab_walkthrough": {
+      "type": "remote",
+      "url": "{env:KODI_LAB_WALKTHROUGH_URL}",
+      "oauth": false,
+      "headers": {
+        "Authorization": "Bearer {env:KODI_LAB_WALKTHROUGH_TOKEN}"
+      },
+      "enabled": false
     }
   }
 }

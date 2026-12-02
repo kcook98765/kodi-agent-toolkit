@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kodi-toolkit")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("stub-lanes", help="Report the active interpreter and four Kodi stub lanes without installing anything")
@@ -66,6 +66,58 @@ def main() -> int:
     produce = actions.add_parser("produce", help="Render a private media package")
     produce.add_argument("manifest", type=Path, help="Local composition plan with receipts for Lab exports")
     produce.add_argument("destination", type=Path, help="New private output directory")
+    walkthrough = sub.add_parser("walkthrough", help="Check and render a native Kodi walkthrough")
+    walk = walkthrough.add_subparsers(dest="walk_action", required=True)
+    check = walk.add_parser("validate", help="Validate the storyboard and environment manifest")
+    check.add_argument("manifest", type=Path)
+    checkpoint = walk.add_parser("checkpoint", help="Timestamp a verified GUI observation")
+    checkpoint.add_argument("manifest", type=Path)
+    checkpoint.add_argument("receipt", type=Path, help="Recording status containing its first-frame timestamp")
+    checkpoint.add_argument("events", type=Path)
+    checkpoint.add_argument("step")
+    checkpoint.add_argument("--window")
+    checkpoint.add_argument("--focus")
+    checkpoint.add_argument("--skin")
+    verify_walk = walk.add_parser("verify-environment", help="Check native versions and sample pack on the owned Lab")
+    verify_walk.add_argument("manifest", type=Path)
+    verify_walk.add_argument("--url", required=True)
+    verify_walk.add_argument("--token-file", type=Path, required=True)
+    replay_walk = walk.add_parser("replay", help="Drive checked directions on an already owned isolated Lab")
+    replay_walk.add_argument("manifest", type=Path)
+    replay_walk.add_argument("--url", required=True)
+    replay_walk.add_argument("--token-file", type=Path, required=True)
+    replay_walk.add_argument("--receipt", type=Path)
+    replay_walk.add_argument("--events", type=Path)
+    capture_walk = walk.add_parser("capture", help="Record, replay and render one validated native take")
+    capture_walk.add_argument("manifest", type=Path)
+    capture_walk.add_argument("destination", type=Path)
+    capture_walk.add_argument("--url", required=True)
+    capture_walk.add_argument("--token-file", type=Path, required=True)
+    capture_walk.add_argument("--preset", required=True, choices=["demonstration", "hd-demonstration"])
+    capture_walk.add_argument("--seconds", required=True, type=int)
+    environment_list = walk.add_parser("environments", help="List identities of approved isolated walkthrough slots")
+    environment_list.add_argument("--registry", required=True, type=Path)
+    explore_walk = walk.add_parser("explore", help="Inspect a native Kodi baseline with bounded GUI inputs")
+    explore_walk.add_argument("site")
+    explore_walk.add_argument("inputs", nargs="*", help="Fixed navigation actions to observe in order")
+    explore_walk.add_argument("--registry", required=True, type=Path)
+    explore_walk.add_argument("--screenshot", type=Path, help="Unused file for native GUI evidence")
+    explore_walk.add_argument("--launch", help="Open an enabled add-on before observations")
+    explore_walk.add_argument("--settle-ms", type=int, default=450,
+                              help="Time between test inputs and observations for slower dialogs")
+    run_walk = walk.add_parser("run", help="Prepare an approved isolated slot, capture and stop")
+    run_walk.add_argument("manifest", type=Path)
+    run_walk.add_argument("destination", type=Path)
+    run_walk.add_argument("--registry", required=True, type=Path)
+    run_walk.add_argument("--preset", choices=["demonstration", "hd-demonstration"], default="hd-demonstration")
+    run_walk.add_argument("--seconds", type=int, default=120)
+    deliver_walk = walk.add_parser("deliver", help="Send checked walkthrough variants to the assigned private site")
+    deliver_walk.add_argument("take", type=Path)
+    deliver_walk.add_argument("--registry", required=True, type=Path)
+    render_walk = walk.add_parser("render", help="Build a private review bundle")
+    for parameter in ("manifest", "events", "receipt", "original", "destination"):
+        render_walk.add_argument(parameter, type=Path)
+    render_walk.add_argument("--overlay", action="store_true")
     discovery = sub.add_parser("discover")
     discovery.add_argument("directory", type=Path, nargs="?", default=Path("."))
     val = sub.add_parser("validate")
@@ -89,7 +141,7 @@ def main() -> int:
     final.add_argument('--execution', type=Path)
     final.add_argument('--before', type=Path)
     final.add_argument('--markdown', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         if args.command == "opencode-readiness":
             from .opencode_readiness import inspect
@@ -116,6 +168,46 @@ def main() -> int:
                 result = recordings.compose(args.manifest, args.destination,
                                             captions=args.captions)
             print(json.dumps(result, indent=2))
+            return 0
+        if args.command == "walkthrough":
+            from . import walkthrough as walks
+            from .video import read_plan
+
+            if args.walk_action == "validate":
+                result = walks.validate(read_plan(args.manifest))
+            elif args.walk_action == "checkpoint":
+                observed = {key: getattr(args, key) for key in ("window", "focus", "skin")
+                            if getattr(args, key) is not None}
+                result = walks.append_checkpoint(args.events, args.receipt, args.manifest,
+                                                 args.step, observed)
+            elif args.walk_action == "verify-environment":
+                from .walkthrough_mcp import verify_environment
+                result = verify_environment(args.manifest, args.url, args.token_file)
+            elif args.walk_action == "replay":
+                from .walkthrough_mcp import replay_mcp
+                result = replay_mcp(args.manifest, args.url, args.token_file,
+                                    receipt=args.receipt, events=args.events)
+            elif args.walk_action == "capture":
+                from .walkthrough_mcp import capture_replay
+                result = capture_replay(args.manifest, args.url, args.token_file, args.destination,
+                                        args.preset, args.seconds)
+            elif args.walk_action == "environments":
+                from .walkthrough_run import environments
+                result = environments(args.registry)
+            elif args.walk_action == "explore":
+                from .walkthrough_run import explore
+                result = explore(args.registry, args.site, args.inputs, args.screenshot,
+                                 args.launch, args.settle_ms)
+            elif args.walk_action == "run":
+                from .walkthrough_run import run
+                result = run(args.manifest, args.registry, args.destination, args.preset, args.seconds)
+            elif args.walk_action == "deliver":
+                from .walkthrough_delivery import deliver
+                result = deliver(args.take, args.registry)
+            else:
+                result = walks.render(args.manifest, args.events, args.receipt, args.original,
+                                      args.destination, overlay=args.overlay)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
         if args.command == "managed-package-import":
             from .managed_package import admit_package

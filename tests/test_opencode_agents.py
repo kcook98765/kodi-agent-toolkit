@@ -47,8 +47,23 @@ class OpenCodeAgentBoundaryTests(unittest.TestCase):
 
     def test_connections_default_disabled_with_private_substitution(self):
         connections = json.loads((EXAMPLES / "connections.example.json").read_text())["mcp"]
-        self.assertEqual(set(connections), {"kodi_lab", "kodi_lab_dev", "kodi_lab_external_dev"})
+        self.assertEqual(set(connections), {"kodi_lab", "kodi_lab_dev", "kodi_lab_external_dev", "kodi_lab_walkthrough"})
         for connection in connections.values():
             self.assertIs(connection["enabled"], False)
             self.assertRegex(connection["url"], r"^\{env:[A-Z_]+\}$")
             self.assertRegex(connection["headers"]["Authorization"], r"^Bearer \{env:[A-Z_]+\}$")
+
+    def test_walkthrough_role_only_allows_the_assigned_launcher(self):
+        role = json.loads((EXAMPLES / "walkthrough.json").read_text())["agent"]["Kodi Walkthrough"]
+        self.assertEqual(role["mode"], "primary")
+        permission = role["permission"]
+        self.assertEqual(permission["*"], "deny")
+        self.assertEqual(permission["skill"]["kodi-walkthrough"], "allow")
+        self.assertFalse(any(name.startswith("kodi_") for name in permission))
+        self.assertEqual(permission["bash"], {
+            "*": "deny",
+            "kodi-walkthrough environments": "allow",
+            "kodi-walkthrough explore *": "allow",
+            "kodi-walkthrough run *": "allow",
+            "kodi-walkthrough deliver *": "allow",
+        })

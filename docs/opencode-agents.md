@@ -17,6 +17,7 @@ configuration format, effective permissions and available model before use.
 | Agent | Use | Connection |
 | --- | --- | --- |
 | `kodi-managed-lab` | Opt-in disposable managed development, installation, deployment and snapshots | `kodi_lab_dev`, credential with Trusted Managed Lab |
+| `Kodi Walkthrough` | Produce private captioned Kodi GUI walkthroughs | Dedicated `kodi_lab_walkthrough` connection |
 | `kodi-develop` | Local source and static validation | None |
 | `kodi-inspect` | External status, diagnostics, UI, logs and authorized screenshots | `kodi_lab`, narrowly scoped inspection credential |
 | `kodi-support` | External structured diagnostics and logs | `kodi_lab`, narrowly scoped inspection credential |
@@ -90,3 +91,7 @@ If discovery resolves to an old installation, correct the selected
 denied, review the exact skill name and reference directory in the intended
 role. Rerun the check and verify an actual skill load, reference read and any
 required MCP call in a new session.
+
+## Kodi Walkthrough
+
+Install the selectable role and portable skill using the [walkthrough guide](walkthrough.md).
