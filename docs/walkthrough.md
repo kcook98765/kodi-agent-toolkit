@@ -116,3 +116,62 @@ Where the installed Media Review accepts video and images only, selectable
 subtitles work by loading the local sidecar in a compatible player. Check the
 exact review capacity and anonymous access policy before sending links.
 [Audiovisual tools](recording.md) · [Private review](media.md)
+
+
+## Pace the procedure
+
+Set `"pacing": {"preset": "standard"}` in a walkthrough manifest. Existing
+manifests without a pacing object retain their original checkpoint timing.
+
+| Preset | Focus before activation | Keyboard entry and completed text | Results | Caption detail |
+| --- | ---: | ---: | ---: | --- |
+| Concise demonstration | 1.50 s | 1.50 s each | 2.70 s | Essential |
+| Standard instructional walkthrough | 1.75 s | 1.75 s each | 4.20 s | Meaningful |
+| Detailed beginner walkthrough | 2.20 s | 2.20 s each | 5.80 s | Detailed |
+
+Keyboard entry includes a separate render check. Intermediate directions
+remain quick. The hold can grow to fit a caption or a storyboard’s
+`hold_ms` on a complex result. Override `navigation_ms`, `selection_ms`,
+`dialog_ms`, `keyboard_ms`, `confirmation_ms`, `result_ms`,
+`caption_chars_per_second` or `caption_detail` in the pacing object. Set an
+optional step `caption_detail` to the minimum level that should include it.
+
+For each activation, put directions to reach the target in `actions`,
+the intended pre-activation window and focus in `before`, the fixed GUI
+action in `activate`, and the resulting screen in `expect`. Use
+`pause: "selection"` for a focus hold. A state-only step can use
+`pause: "dialog"` or `pause: "result"`. A live driver can use
+`walkthrough_pacing.Pacer` with keyboard-entry and keyboard-confirm phases
+around its verified native text method. A live pre-action step omits
+`actions` and `activate`, and records both observations. The event log
+includes the visible cue `ms`, `activation_ms`, and `before_observed`.
+SRT, WebVTT and embedded captions use that cue time. The verified original
+remains available for recaptioning.
+
+## Run with an assigned isolated site
+
+Maintain the site registry outside the agent's writable project, and store
+credentials in separate private token files. A registry is JSON with schema
+`kodi-toolkit-walkthrough-sites-v1` and a `targets` array. For each entry,
+set `name`, `isolated: true`, `endpoint`, `token_file` (relative to the
+registry), the approved private snapshot `baseline`, and the exact
+`environment` object from a checked manifest. Use one credential private
+to the assigned Lab. The site must already exist and its approved runtime,
+library and dependency materials must be available.
+
+```sh
+kodi-toolkit walkthrough environments --registry /private/sites.json
+kodi-toolkit walkthrough run plan.json take --registry /private/sites.json --seconds 180
+```
+
+A storyboard passed to `run` can use an exact approved name as
+`"environment": {"site": "isolated-stock-omega"}`. The command materializes
+the exact operator-reviewed environment and writes `resolved-plan.json`
+in the take directory. Choose the name from the registry inventory.
+
+The run requires a stopped, unowned slot and a visible reset baseline. It
+restores and verifies the environment, rehearses, restores again, captures,
+exports, stops and releases. A local lock serializes users of the same
+registry and endpoint. After a crash, inspect the exact slot and process
+before clearing an abandoned lock. Requests with no exact approved
+environment still need operator preparation.

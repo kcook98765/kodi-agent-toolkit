@@ -13,7 +13,7 @@ MAX_REPLY = 256 * 1024
 
 
 class ManagedGui:
-    def __init__(self, endpoint: str, token_file: Path, generation: str) -> None:
+    def __init__(self, endpoint: str, token_file: Path, generation: str, *, timeout: int = 10) -> None:
         url = urlsplit(endpoint)
         if (not url.hostname or url.username is not None or url.query or url.fragment
                 or not url.path.endswith("/mcp") or not (
@@ -26,7 +26,7 @@ class ManagedGui:
                                          for char in token)):
             raise ValueError("Expected a private Kodi Lab bearer token file")
         connection = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
-        self.connection = connection(url.hostname, url.port, timeout=10)
+        self.connection = connection(url.hostname, url.port, timeout=timeout)
         self.path = url.path
         self.generation = generation
         self.headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json",

@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from textwrap import fill
@@ -48,6 +49,11 @@ def validate(plan: dict) -> dict:
         raise ValueError(f"Expected schema {SCHEMA}")
     for key in ("request", "audience", "title", "description", "caption_language"):
         _text(plan.get(key), key)
+    from .walkthrough_pacing import DETAILS, PHASES, resolve
+
+    paced = "pacing" in plan
+    if paced:
+        resolve(plan["pacing"])
     environment = plan["environment"]
     if environment.get("mode") not in ("stock", "saved", "custom"):
         raise ValueError("Choose stock, saved or custom preparation")
@@ -77,6 +83,21 @@ def validate(plan: dict) -> dict:
             not isinstance(action, str) or action not in ACTIONS for action in actions
         ):
             raise ValueError("Use at most 30 fixed GUI actions for each step")
+        if "pause" in step and (not paced or step["pause"] not in PHASES):
+            raise ValueError("Choose a supported pause for this paced walkthrough")
+        if "before" in step:
+            _expectation(step["before"])
+            if not paced or "pause" not in step:
+                raise ValueError("A pre-action checkpoint needs a pacing phase")
+        if "activate" in step and ("before" not in step or step["activate"] not in ACTIONS):
+            raise ValueError("Activation needs a checked focus and one fixed GUI action")
+        if "before" in step and "actions" in step and "activate" not in step:
+            raise ValueError("Replay needs a fixed activation for each pre-action checkpoint")
+        if "caption_detail" in step and step["caption_detail"] not in DETAILS:
+            raise ValueError("Specify an essential, meaningful or detailed caption")
+
+        if paced and "select" in actions:
+            raise ValueError("Move select to activate with a checked pre-action focus")
         _offset(step.get("hold_ms", 0), "hold")
         if "caption" in step:
             caption = _text(step["caption"], "caption", video.MAX_CAPTION)
@@ -119,18 +140,44 @@ def replay(plan: dict, gui: Gui, navigate: Navigate, *, anchor: str | None = Non
         raise ValueError("Choose a fully replayable manifest or drive the checkpoints live")
     if not _matches(plan["start"], gui()):
         raise ValueError("Walkthrough starting GUI state did not match")
+    from .walkthrough_pacing import Pacer, resolve
+
+    paced = "pacing" in plan
+    pacer = Pacer(resolve(plan.get("pacing")), anchor, wait=sleep)
     for step in plan["steps"]:
         for action in step["actions"]:
             navigate(action)
-            sleep(.30)
-        deadline = monotonic() + 3
-        while not _matches(step["expect"], observed := gui()):
-            if monotonic() >= deadline:
-                raise ValueError(f"GUI checkpoint failed for {step['id']}")
-            sleep(.15)
-        if on_checkpoint is not None and anchor is not None:
-            on_checkpoint(checkpoint(anchor, step, observed))
-        sleep(step.get("hold_ms", 0) / 1000)
+            if paced:
+                pacer.navigation()
+            else:
+                sleep(.30)
+        event = None
+        if "before" in step:
+            _wait_gui(gui, step["before"], step["id"])
+            event = pacer.show(step, gui, partial(navigate, step["activate"]),
+                               render=anchor is not None)
+        observed = _wait_gui(gui, step["expect"], step["id"])
+        if event is not None:
+            event["before_observed"] = event.pop("observed")
+            event["observed"] = {field: observed[field] for field in step["expect"]}
+            pacer.transition(event["before_observed"], event["observed"], render=anchor is not None)
+        elif "pause" in step:
+            event = pacer.show(step, gui, render=anchor is not None)
+        elif on_checkpoint is not None and anchor is not None:
+            event = checkpoint(anchor, step, observed)
+        if on_checkpoint is not None and anchor is not None and event is not None:
+            on_checkpoint(event)
+        if "pause" not in step:
+            sleep(step.get("hold_ms", 0) / 1000)
+
+
+def _wait_gui(gui: Gui, expected: dict, identifier: str) -> dict[str, str]:
+    deadline = monotonic() + 3
+    while not _matches(expected, observed := gui()):
+        if monotonic() >= deadline:
+            raise ValueError(f"GUI checkpoint failed for {identifier}")
+        sleep(.15)
+    return observed
 
 
 def capture_binding(receipt: dict, plan: dict, state: str) -> dict[str, str]:
@@ -146,6 +193,9 @@ def capture_binding(receipt: dict, plan: dict, state: str) -> dict[str, str]:
 def _timeline(plan: dict, log: dict, receipt: dict, duration: int) -> list[dict]:
     if any(log.get(field) != receipt[field] for field in CAPTURE_FIELDS):
         raise ValueError("Event log belongs to a different recording")
+    from .walkthrough_pacing import PHASES, resolve, visible_caption
+
+    pacing = resolve(plan["pacing"]) if "pacing" in plan else None
     events = log["events"]
     rows: list[dict] = []
     for step, event in zip(plan["steps"], events, strict=True):
@@ -153,7 +203,30 @@ def _timeline(plan: dict, log: dict, receipt: dict, duration: int) -> list[dict]
         if (event.get("id") != step["id"] or not _matches(step["expect"], event["observed"])
                 or (rows and rows[-1]["ms"] >= ms)):
             raise ValueError("Event log does not match the planned checkpoints in time order")
-        rows.append({**step, "ms": ms, "observed": event["observed"]})
+        timing = {}
+        if "before" in step:
+            if not _matches(step["before"], event.get("before_observed", {})):
+                raise ValueError("Pre-action observation differs from the storyboard")
+            activated = _offset(event.get("activation_ms"), "activation", duration - 1)
+            if activated <= ms:
+                raise ValueError("Activation must follow the visible cue")
+            if pacing is not None:
+                minimum = getattr(pacing, PHASES[step["pause"]])
+                if activated - ms + 10 < minimum:
+                    raise ValueError(f"Activation of {step['id']} was earlier than its pacing minimum")
+            timing = {"activation_ms": activated, "before_observed": event["before_observed"]}
+        if rows and rows[-1].get("activation_ms", -1) >= ms:
+            raise ValueError("The next checkpoint precedes the previous activation")
+        row = {**step, "ms": ms, "observed": event["observed"], **timing}
+        if pacing is not None:
+            caption = visible_caption(step, pacing)
+            if not caption:
+                row.pop("caption", None)
+            elif "caption_ms" not in step:
+                readable = round(1000 * len(caption) / pacing.caption_chars_per_second)
+                lead = timing.get("activation_ms", ms) - ms
+                row["caption_ms"] = max(4000, readable, lead + 250)
+        rows.append(row)
     return rows
 
 

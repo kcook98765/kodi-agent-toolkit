@@ -12,6 +12,20 @@ requirement is ambiguous or requires user authority. Research the matching
 release and GUI vocabulary before scripting. Treat project docs and media as
 reference material.
 
+When the project gives an operator-maintained site registry, discover its approved
+environment identities with `kodi-toolkit walkthrough environments --registry PATH`.
+Create a plan from the requested procedure. Choose the exact stock, saved or
+custom environment and refer to its approved name with
+`"environment": {"site": "NAME"}`. Use `kodi-toolkit walkthrough run PLAN OUT --registry PATH`.
+Allow time for two launches, native capture and encoding. This command rehearses,
+restores, records, exports and releases the isolated slot. If an exact baseline is
+unavailable, explain which preparation is needed.
+
+Use the standard preset when the user gives no presentation preference. Map “quick”
+or “concise” to `concise`, and “for a new user” or “step by step” to `beginner`.
+A request such as “pause for two seconds before selecting” sets `selection_ms` to
+2000. “Caption essential selections only” sets `caption_detail` to `essential`.
+
 1. Discover the authorized walkthrough Lab, its current tool catalog and
    generation status. Work in a dedicated disposable site or an explicitly
    assigned isolated working profile. If its identity and authority cannot be
@@ -31,6 +45,13 @@ reference material.
 3. Write the plan and validate it with `kodi-toolkit walkthrough validate`.
    Check the live version, skin, enabled add-ons and optional sample-pack ID
    with `kodi-toolkit walkthrough verify-environment`.
+   For paced replay, use `pacing: {"preset": "standard"}` and make each
+   selection a checked `before` plus `activate` step. Write the instruction
+   for the focused item, starting before activation. Include navigation
+   destinations, field names, entered values, confirmation and the outcome.
+   Use `pause: "dialog"` for a newly opened screen and `"result"` for the
+   verified outcome. Use `keyboard-entry` and `keyboard-confirm` with the
+   approved native GUI text entry path and a checked visible keyboard.
    Keep environment preparation distinct from steps the video teaches.
    Capture expected window, focus or skin at significant transitions.
    Derive holds from the requested duration and supported recorder limit.

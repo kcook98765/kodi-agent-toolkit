@@ -95,6 +95,14 @@ def main() -> int:
     capture_walk.add_argument("--token-file", type=Path, required=True)
     capture_walk.add_argument("--preset", required=True, choices=["demonstration", "hd-demonstration"])
     capture_walk.add_argument("--seconds", required=True, type=int)
+    environment_list = walk.add_parser("environments", help="List identities of approved isolated walkthrough slots")
+    environment_list.add_argument("--registry", required=True, type=Path)
+    run_walk = walk.add_parser("run", help="Prepare an approved isolated slot, capture and stop")
+    run_walk.add_argument("manifest", type=Path)
+    run_walk.add_argument("destination", type=Path)
+    run_walk.add_argument("--registry", required=True, type=Path)
+    run_walk.add_argument("--preset", choices=["demonstration", "hd-demonstration"], default="hd-demonstration")
+    run_walk.add_argument("--seconds", type=int, default=120)
     render_walk = walk.add_parser("render", help="Build a private review bundle")
     for parameter in ("manifest", "events", "receipt", "original", "destination"):
         render_walk.add_argument(parameter, type=Path)
@@ -172,6 +180,12 @@ def main() -> int:
                 from .walkthrough_mcp import capture_replay
                 result = capture_replay(args.manifest, args.url, args.token_file, args.destination,
                                         args.preset, args.seconds)
+            elif args.walk_action == "environments":
+                from .walkthrough_run import environments
+                result = environments(args.registry)
+            elif args.walk_action == "run":
+                from .walkthrough_run import run
+                result = run(args.manifest, args.registry, args.destination, args.preset, args.seconds)
             else:
                 result = walks.render(args.manifest, args.events, args.receipt, args.original,
                                       args.destination, overlay=args.overlay)
