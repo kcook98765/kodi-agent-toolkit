@@ -153,6 +153,13 @@ remain quick. The hold can grow to fit a caption or a storyboard’s
 `dialog_ms`, `keyboard_ms`, `confirmation_ms`, `result_ms`,
 `caption_chars_per_second` or `caption_detail` in the pacing object. Set an
 optional step `caption_detail` to the minimum level that should include it.
+Document any authored hold above five seconds with a step-level `hold_reason`
+describing what the viewer needs to see or wait for, for example
+`"hold_reason": "Wait for Kodi to finish scanning the new source."`
+A long pacing override needs the same explanation on each affected step.
+The launcher refuses these holds before capture if the reason is missing.
+The preset keeps its normal selection, dialog and keyboard pauses.
+Historical bundles can still be loaded and audited.
 
 For each activation, put directions to reach the target in `actions`,
 the intended pre-activation window and focus in `before`, the fixed GUI
@@ -165,6 +172,25 @@ around its verified native text method. A live pre-action step omits
 includes the visible cue `ms`, `activation_ms`, and `before_observed`.
 SRT, WebVTT and embedded captions use that cue time. The verified original
 remains available for recaptioning.
+
+Technical verification covers the recording, checked GUI states and playable
+outputs. Review `review/presentation.json` for instructional acceptance. The
+assessment decodes native frames on their presentation clock, suppresses the
+header clock, and correlates sustained changes with measured input dispatch
+and checked outcomes. On older takes it uses checkpoint-derived input bounds.
+It records first visible action, the planned pacing floor, actual duration,
+caption wording and cue alignment, and unexplained inactivity above five seconds.
+Each continuous unexplained gap is assessed independently. A gap over ten
+seconds fails presentation and blocks new delivery of the take even if
+technical verification passed. Explicit justified holds retain their footage.
+Assess an older take without rewriting it using this command.
+
+```sh
+kodi-toolkit walkthrough assess-presentation resolved-plan.json events.json receipt.json original.mp4 review/captions.srt
+```
+
+The assessment is a screening check. Review the visible steps and the complete
+playback before accepting an instructional video.
 
 ## Run with an assigned isolated site
 

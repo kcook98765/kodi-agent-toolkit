@@ -20,9 +20,10 @@ PLAN = "resolved-plan.json"
 RECORDED_PLAN = "recorded-plan.json"
 REVIEW = "review/walkthrough.json"
 SIDECARS = {"captions.srt", "captions.vtt", "chapters.txt", "procedure.txt", "video-description.txt"}
+OPTIONAL_SIDECARS = {"presentation.json"}
 MEDIA = {"original.mp4", "review/captioned.mp4", "review/result.png", "review/thumbnail.png"}
 FILES = {PLAN, RECORDED_PLAN, "request.txt", "start.json", "receipt.json", "events.json",
-         "checkpoints.jsonl", "revision.json", REVIEW} | {f"review/{name}" for name in SIDECARS} | MEDIA
+         "checkpoints.jsonl", "revision.json", REVIEW} | {f"review/{name}" for name in SIDECARS | OPTIONAL_SIDECARS} | MEDIA
 POSTPROCESS_FIELDS = {"request", "original_request", "audience", "title", "description", "caption_language"}
 STEP_TEXT = {"instruction", "caption", "caption_detail", "caption_ms", "chapter"}
 PRIVATE_KEYS = re.compile(
@@ -115,10 +116,11 @@ def _received(root: Path, plan: dict, recording: Path | None = None) -> tuple[st
         raise ValueError("Review provenance differs from the storyboard, timeline or recording")
     for item in summary["assets"]:
         name = item["file"]
-        if name not in SIDECARS | {"clean.mp4"} and f"review/{name}" not in MEDIA:
+        if name not in SIDECARS | OPTIONAL_SIDECARS | {"clean.mp4"} and f"review/{name}" not in MEDIA:
             raise ValueError("Unexpected asset in the review manifest")
         asset = root / "review" / name
-        if (name in SIDECARS or asset.is_file()) and (asset.is_symlink() or _hash(asset) != item["sha256"]):
+        if (name in SIDECARS | OPTIONAL_SIDECARS or asset.is_file()) and (
+                not asset.is_file() or asset.is_symlink() or _hash(asset) != item["sha256"]):
             raise ValueError("A review asset differs from the verified manifest")
     if not all((root / "review" / name).is_file() for name in SIDECARS):
         raise ValueError("Keep the verified review sidecars with the walkthrough")

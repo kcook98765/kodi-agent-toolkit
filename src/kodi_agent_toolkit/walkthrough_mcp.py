@@ -217,6 +217,9 @@ def capture_replay(manifest: Path, endpoint: str, token_file: Path, destination:
                    preset: str, seconds: int, *, render_take: bool = True) -> dict:
     """Drive one previously rehearsed take on still-owned Kodi and retain its original."""
     plan = validate(video.read_plan(manifest))
+    from .walkthrough_pacing import check_holds
+
+    check_holds(plan)
     plan["recording_settings"] = recording_settings(plan, preset, seconds)
     if any("actions" not in step for step in plan["steps"]):
         raise ValueError("Capture replay requires fixed actions for every checkpoint")
@@ -254,7 +257,7 @@ def capture_replay(manifest: Path, endpoint: str, token_file: Path, destination:
 
                 persist(binding)
                 replay(plan, gui.gui, gui.navigate, anchor=binding["started_at"],
-                       on_checkpoint=checkpoint)
+                       on_checkpoint=checkpoint, record_inputs=True)
                 ended = gui.recording_status(identifier)
                 if ended.get("state") != "recording":
                     raise ValueError("The recorder stopped before the full replay was verified")
@@ -325,9 +328,11 @@ def collect_capture(destination: Path, endpoint: str, token_file: Path) -> dict:
                 or hashes["events_sha256"] != video.read_plan_with_digest(events, limit=EVIDENCE_BYTES)[1]
                 or any(_hash(review / item["file"]) != item["sha256"] for item in summary["assets"])):
             raise ValueError("Existing review files differ from the verified take")
-        return {"state": "complete", "recording": identifier, "manifest": str(review / "walkthrough.json")}
+        return {"state": "complete", "recording": identifier, "manifest": str(review / "walkthrough.json"),
+                "presentation": summary["verification"].get("presentation", "unassessed")}
     with TemporaryDirectory(dir=destination) as temporary:
         staged = Path(temporary) / "review"
-        render(manifest, events, receipt, original, staged)
+        summary = render(manifest, events, receipt, original, staged)
         staged.rename(review)
-    return {"state": "complete", "recording": identifier, "manifest": str(review / "walkthrough.json")}
+    return {"state": "complete", "recording": identifier, "manifest": str(review / "walkthrough.json"),
+            "presentation": summary["verification"]["presentation"]}
