@@ -1,5 +1,7 @@
 import hashlib
 import json
+import os
+from zipfile import ZipFile
 import shutil
 import subprocess
 import unittest
@@ -7,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from kodi_agent_toolkit import video, walkthrough
+from kodi_agent_toolkit import video, walkthrough, walkthrough_archive, walkthrough_bundle
 from kodi_agent_toolkit.walkthrough_mcp import (
     capture_replay,
     replay_mcp,
@@ -175,12 +177,12 @@ class WalkthroughTest(unittest.TestCase):
             plan = sample()
             plan["steps"][0]["caption_ms"] = 1500
             plan["steps"] = plan["steps"][:1]
-            paths = [root / name for name in ("manifest.json", "events.json", "ready.json")]
+            paths = [root / name for name in ("resolved-plan.json", "events.json", "receipt.json")]
             for path, data in zip(paths, [plan, {**capture, "events": [
                 {"id": "settings", "ms": 1200, "observed": {"window": "Settings"}}
             ]}, capture], strict=True):
                 path.write_text(json.dumps(data))
-            output = root / "out"
+            output = root / "review"
             result = walkthrough.render(*paths, original, output)
             self.assertEqual(original.read_bytes(), (output / "clean.mp4").read_bytes())
             self.assertEqual(result["captioned"]["height"], 424)
@@ -193,3 +195,69 @@ class WalkthroughTest(unittest.TestCase):
             self.assertGreater(max(frame[640 * 360:]), 180)
             self.assertTrue((output / "result.png").is_file())
             self.assertEqual(result["verification"]["visual_and_playback_review"], "pending")
+
+            portable = root / "portable.zip"
+            # Local delivery receipts remain outside a portable export.
+            (root / "private-review.json").write_text('{"endpoint":"private-site"}')
+            (root / "start.json").write_text(json.dumps(capture))
+            (root / "checkpoints.jsonl").write_text("{}\n")
+            index = walkthrough_bundle.save(root, portable, require_complete=True)
+            self.assertEqual(index["native_sha256"], digest)
+            with ZipFile(portable) as package:
+                names = set(package.namelist())
+                self.assertNotIn("review/clean.mp4", names)
+                self.assertFalse(names & {"private-review.json", "start.json", "checkpoints.jsonl"})
+                self.assertTrue(walkthrough_bundle.MEDIA <= names)
+                self.assertEqual(package.read("original.mp4"), original.read_bytes())
+            destination = root / "imported"
+            walkthrough_bundle.load(portable, destination, require_complete=True)
+            self.assertEqual(original.read_bytes(), (destination / "original.mp4").read_bytes())
+            (root / "private-review.json").unlink()
+            walkthrough_bundle.save(root, root / "metadata.zip")
+            with self.assertRaisesRegex(ValueError, "requires the original"):
+                walkthrough_bundle.load(root / "metadata.zip", root / "incomplete", require_complete=True)
+            if hasattr(os, "O_TMPFILE"):
+                archive = root / "archive"
+                archive.mkdir()
+                subdirectory = archive / "walkthroughs"
+                subdirectory.mkdir()
+                status_directory = root / "archive-status"
+                status_directory.mkdir()
+
+                def location(path):
+                    info = path.stat()
+                    return info.st_dev, info.st_ino
+
+                settings = {"host_path": str(archive), "root": location(archive),
+                            "status": location(status_directory),
+                            "directories": {"walkthroughs": location(subdirectory)},
+                            "automatic": ["walkthroughs"]}
+                site = root / "compose.media-archive.json"
+                site.write_text(json.dumps({"services": {"web": {
+                    "environment": {"KODI_LAB_MEDIA_ARCHIVE": json.dumps(settings)},
+                    "volumes": [{"source": str(archive)}],
+                }}}))
+                registry = root / "registry.json"
+                registry.write_text(json.dumps({"media_archive_site": str(site)}))
+                incomplete = {"state": "partial"}
+                self.assertEqual(walkthrough_archive.publish_if_configured(root, registry, incomplete), incomplete)
+                result = walkthrough_archive.publish_if_configured(root, registry, {"state": "complete"})
+                self.assertEqual(result["archive"]["state"], "published")
+                published = subdirectory / result["archive"]["filename"]
+                first = published.read_bytes()
+                self.assertEqual((status_directory / "walkthrough.txt").read_text(), "archive_published\n")
+                with self.assertRaisesRegex(ValueError, "already has"):
+                    walkthrough_archive.publish(root, site)
+                self.assertEqual(first, published.read_bytes())
+                destination = root / "from-site"
+                walkthrough_bundle.load(published, destination, require_complete=True)
+                self.assertEqual(original.read_bytes(), (destination / "original.mp4").read_bytes())
+                subdirectory.rename(archive / "moved-by-user")
+                subdirectory.mkdir()
+                with self.assertRaisesRegex(ValueError, "directory changed"):
+                    walkthrough_archive.publish(root, site)
+                self.assertEqual(first, (archive / "moved-by-user" / published.name).read_bytes())
+            (output / "result.png").unlink()
+            with self.assertRaisesRegex(ValueError, "requires the original"):
+                walkthrough_bundle.save(root, root / "bad.zip", require_complete=True)
+            self.assertFalse((root / "bad.zip").exists())

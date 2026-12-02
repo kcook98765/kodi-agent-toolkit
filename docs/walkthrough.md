@@ -374,3 +374,30 @@ kodi-toolkit walkthrough bundle save revision-captions captions-r2.zip --include
 Archive members are verified on load. The archive carries snapshot and package
 references. Register compatible assets, authorized credentials and a private
 review site separately on another installation.
+
+### Host archive export
+
+For a complete take, use the site's optional archive configuration generated
+by Kodi Lab's Ubuntu host installer.
+
+```bash
+kodi-toolkit walkthrough archive take-review --site /path/to/install/compose.media-archive.json
+kodi-toolkit walkthrough bundle load ARCHIVE.zip NEW-DIRECTORY --require-complete
+```
+
+The portable ZIP has the native MP4 once at `original.mp4`. It supplies
+the byte-identical clean media referenced by `review/walkthrough.json`.
+Captioned MP4, result and thumbnail PNGs, subtitles, chapters, procedure,
+description, storyboard, capture provenance and checksums travel in the same
+ZIP. Private delivery records, service/job state, registry and credentials
+stay in their existing locations. The archive never replaces a published file.
+The operator controls access, backup and removal of published ZIPs.
+
+For unattended use, the operator can set `media_archive_site` in the
+protected walkthrough site registry to the physical installer configuration
+path and independently enable the `walkthroughs` automatic export category
+in Kodi Lab's host installer. Enroll projects whose walkthroughs and author
+text may be read by the archive group. A completed run or successful recovery
+reports archive success or failure in its job status. The verified local take
+remains available if export fails. Metadata-only bundles continue to support
+offline authoring without the archive's complete-media requirement.

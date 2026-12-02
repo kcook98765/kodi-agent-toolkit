@@ -1,5 +1,7 @@
 """Archive and reuse native walkthrough evidence without a Lab storage dependency."""
 
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from hashlib import sha256
 from importlib.metadata import version
 import json
@@ -8,6 +10,7 @@ import re
 import shutil
 import stat
 from tempfile import TemporaryDirectory
+from typing import BinaryIO
 from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from . import video
@@ -159,8 +162,35 @@ def _validate_member(name: str, data: bytes) -> None:
         _private_fields(text)
 
 
+def _check_complete(root: Path, names: set[str], state: str, *, archive: bool) -> dict[str, str]:
+    required = MEDIA | {PLAN, "request.txt", "receipt.json", "events.json", REVIEW}
+    required |= {f"review/{name}" for name in SIDECARS}
+    if state != "complete" or required - names:
+        raise ValueError("A complete walkthrough requires the original, rendered media and all companions")
+    summary, summary_digest = video.read_plan_with_digest(root / REVIEW, limit=EVIDENCE_BYTES)
+    expected = {name.removeprefix("review/") for name in required if name.startswith("review/")}
+    expected.remove("walkthrough.json")
+    expected |= {name for name in OPTIONAL_SIDECARS if f"review/{name}" in names}
+    assets = {item["file"]: item["sha256"] for item in summary["assets"]}
+    if len(assets) != len(summary["assets"]) or not expected <= assets.keys():
+        raise ValueError("Complete walkthrough assets must have verified manifest digests")
+    if assets.get("clean.mp4") != summary["recording"]["sha256"]:
+        raise ValueError("The manifest must bind the clean copy to the native original")
+    if archive and names & {"start.json", "checkpoints.jsonl"}:
+        raise ValueError("A portable archive must exclude private capture-control data")
+    return {f"review/{name}": assets[name] for name in expected} | {
+        REVIEW: summary_digest,
+        PLAN: summary["provenance"]["plan_sha256"],
+        "events.json": summary["provenance"]["events_sha256"],
+        "receipt.json": summary["recording"]["receipt_sha256"],
+        "original.mp4": summary["recording"]["sha256"],
+    }
+
+
 def save(source: Path, destination: Path, *, include_video: bool = False,
-         original: Path | None = None, request: Path | None = None, previous: Path | None = None) -> dict:
+         original: Path | None = None, request: Path | None = None, previous: Path | None = None,
+         require_complete: bool = False,
+         archive_output: Callable[[], AbstractContextManager[tuple[BinaryIO, Path | None]]] | None = None) -> dict:
     """Save a standalone storyboard or verified take in a private, portable ZIP."""
     if source.is_symlink():
         raise ValueError("Select a physical take directory or storyboard")
@@ -197,6 +227,8 @@ def save(source: Path, destination: Path, *, include_video: bool = False,
                 files[name] = path
         if (revision_parent := _previous_revision(root, plan)) is not None:
             parent = revision_parent
+    if require_complete:
+        include_video = True
     if include_video:
         if root is None or original is None:
             raise ValueError("No verified native original is available to include")
@@ -204,13 +236,21 @@ def save(source: Path, destination: Path, *, include_video: bool = False,
         for name in MEDIA - {"original.mp4"}:
             if (root / name).is_file():
                 files[name] = root / name
+    if require_complete:
+        files.pop("start.json", None)
+        files.pop("checkpoints.jsonl", None)
+    expected = {}
+    if require_complete or (state == "complete" and include_video):
+        if root is None:
+            raise ValueError("Select a complete verified take")
+        expected = _check_complete(root, set(files), state, archive=require_complete)
     storyboard_sha = sha256(plan_raw).hexdigest()
     if parent is not None and not video.SHA256_PATTERN.fullmatch(parent):
         raise ValueError("Use a valid previous storyboard digest")
     index = {"schema": SCHEMA, "workflow_version": version("kodi-agent-toolkit"), "state": state,
              "storyboard_sha256": storyboard_sha, "previous_storyboard_sha256": parent,
              "native_sha256": receipt["sha256"] if receipt else None, "files": {}}
-    if root and (root / "private-review.json").is_file():
+    if not require_complete and root and (root / "private-review.json").is_file():
         summary = video.read_plan(root / "private-review.json")
         if (root / REVIEW).is_file() and summary.get("manifest_sha256") == _hash(root / REVIEW):
             index["media_review_assets"] = {
@@ -220,18 +260,22 @@ def save(source: Path, destination: Path, *, include_video: bool = False,
                 and video.SHA256_PATTERN.fullmatch(item["sha256"])
             }
             _review_associations(root, state, index["media_review_assets"])
-    with video.private_output(destination) as (output, _), ZipFile(output, "w") as archive:
+    context = archive_output() if archive_output is not None else video.private_output(destination)
+    with context as (output, _), ZipFile(output, "w") as archive:
         for name, item in sorted(files.items()):
             data = item if isinstance(item, bytes) else _read(item, _limit(name))
             _validate_member(name, data)
-            index["files"][name] = {"bytes": len(data), "sha256": sha256(data).hexdigest()}
+            checksum = sha256(data).hexdigest()
+            if name in expected and expected[name] != checksum:
+                raise ValueError("A verified walkthrough input changed during export")
+            index["files"][name] = {"bytes": len(data), "sha256": checksum}
             archive.writestr(name, data, compress_type=ZIP_STORED if name in MEDIA else ZIP_DEFLATED)
         archive.writestr("bundle.json", json.dumps(index, indent=2, ensure_ascii=False) + "\n",
                          compress_type=ZIP_DEFLATED)
     return index
 
 
-def load(source: Path, destination: Path) -> dict:
+def load(source: Path, destination: Path, *, require_complete: bool = False) -> dict:
     """Verify exact named members and load into an unused private directory."""
     if source.is_symlink() or not source.is_file() or source.stat().st_size > sum(map(_limit, FILES)) + EVIDENCE_BYTES:
         raise ValueError("Choose a regular walkthrough archive within its size limit")
@@ -279,6 +323,10 @@ def load(source: Path, destination: Path) -> dict:
                     or (previous is not None and not video.SHA256_PATTERN.fullmatch(previous))
                     or (revision_parent is not None and revision_parent != previous)):
                 raise ValueError("Bundle does not match its declared storyboard or capture state")
+            if require_complete:
+                _check_complete(root, names, state, archive=True)
+                if "media_review_assets" in index:
+                    raise ValueError("A portable archive must exclude private review associations")
             if "media_review_assets" in index:
                 _review_associations(root, state, index["media_review_assets"])
             root.rename(destination)

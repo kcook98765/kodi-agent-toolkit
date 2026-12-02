@@ -155,7 +155,9 @@ def _execute(job: Path, registry: Path, request: dict, stage: Callable[[str], No
         return run(job / "plan.json", registry, take, None, None, stage=stage)
     if request["operation"] == "recover":
         stage("processing")
-        return recover(take, registry)
+        from .walkthrough_archive import publish_if_configured
+
+        return publish_if_configured(take, registry, recover(take, registry))
     from .walkthrough_delivery import deliver
 
     stage("delivering")
