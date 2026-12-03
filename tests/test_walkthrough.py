@@ -216,11 +216,12 @@ class WalkthroughTest(unittest.TestCase):
             walkthrough_bundle.save(root, root / "metadata.zip")
             with self.assertRaisesRegex(ValueError, "requires the original"):
                 walkthrough_bundle.load(root / "metadata.zip", root / "incomplete", require_complete=True)
-            if hasattr(os, "O_TMPFILE"):
+            if os.name == "posix":
                 archive = root / "archive"
                 archive.mkdir()
                 subdirectory = archive / "walkthroughs"
                 subdirectory.mkdir()
+                subdirectory.chmod(0o777)
                 status_directory = root / "archive-status"
                 status_directory.mkdir()
 
@@ -281,6 +282,11 @@ class WalkthroughTest(unittest.TestCase):
                     self.assertEqual(failure["archive"]["state"], "failed")
                     self.assertEqual(original.read_bytes(), (root / "original.mp4").read_bytes())
                     unavailable.rename(subdirectory)
+                    with patch.object(walkthrough_archive.os, "link", side_effect=OSError("interrupted export")):
+                        failure = walkthrough_archive.publish_if_configured(root, registry, complete)
+                    self.assertEqual(failure["archive"]["state"], "failed")
+                    self.assertFalse(list(subdirectory.iterdir()))
+                    self.assertEqual(original.read_bytes(), (root / "original.mp4").read_bytes())
                     result = walkthrough_archive.retry(root, registry)
                     self.assertEqual(result["state"], "published")
                     with self.assertRaisesRegex(ValueError, "already has"):

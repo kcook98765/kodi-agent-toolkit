@@ -22,7 +22,7 @@ APPROVAL_UID = 0
 def _settings(path: Path) -> dict:
     if not path.is_absolute() or path.resolve(strict=True) != path or not path.is_file():
         raise ValueError("Use the physical site archive configuration from the Kodi Lab installer")
-    if os.name != "posix" or not hasattr(os, "O_TMPFILE"):
+    if os.name != "posix":
         raise ValueError("The walkthrough archive requires the supported Linux host")
     try:
         overlay, configuration_digest = video.read_plan_with_digest(path, limit=16 * 1024)
@@ -54,8 +54,7 @@ def _walkthrough_dir(settings: dict):
         output = os.open("walkthroughs", DIRECTORY, dir_fd=root)
         try:
             details = os.fstat(output)
-            if ([details.st_dev, details.st_ino] != settings["directories"]["walkthroughs"]
-                    or details.st_mode & stat.S_IWOTH):
+            if [details.st_dev, details.st_ino] != settings["directories"]["walkthroughs"]:
                 raise ValueError("The walkthrough archive directory changed")
             yield output
         finally:
@@ -66,7 +65,10 @@ def _walkthrough_dir(settings: dict):
 
 def _admit(directory: int, size: int) -> None:
     fs = os.fstatvfs(directory)
-    if fs.f_bavail * fs.f_frsize < RESERVE + size or fs.f_favail == 0:
+    if fs.f_flag & os.ST_RDONLY:
+        raise OSError(errno.EROFS, "The walkthrough archive is read-only")
+    if (fs.f_bavail * fs.f_frsize < RESERVE + size
+            or (fs.f_files > 0 and fs.f_favail == 0)):
         raise ValueError("Insufficient free space in the walkthrough archive")
 
 
@@ -167,36 +169,55 @@ def _publish(take: Path, settings: dict, approval: Path | None) -> dict:
     def stage():
         with _walkthrough_dir(settings) as directory:
             _admit(directory, PACKAGE_LIMIT)
-            fd = os.open(".", os.O_TMPFILE | os.O_RDWR, 0o640, dir_fd=directory)
-            with os.fdopen(fd, "w+b") as stream:
-                os.fchmod(fd, 0o640)
-                yield stream, None
-                if sha256(walkthrough_bundle._read(take / walkthrough_bundle.REVIEW, 512 * 1024)).hexdigest() != digest:
-                    raise ValueError("The walkthrough changed during archive export")
-                stream.flush()
-                if not 0 < os.fstat(fd).st_size <= PACKAGE_LIMIT:
-                    raise ValueError("The complete walkthrough exceeds the archive file limit")
-                os.fsync(fd)
-                configuration, configured_digest = settings["configuration"]
-                _, current_digest = video.read_plan_with_digest(configuration, limit=16 * 1024)
-                if current_digest != configured_digest:
-                    raise ValueError("The archive configuration changed during export")
-                with _walkthrough_dir(settings) as checked:
-                    _admit(checked, 0)
-                    if approval is not None:
-                        with ZipFile(stream) as bundle:
-                            content = _identity(json.loads(bundle.read("bundle.json")))
-                        if _approval_digest(approval) != content:
-                            raise ValueError("Owner approval does not match the verified walkthrough package")
-                    try:
-                        os.link(f"/proc/self/fd/{fd}", filename, dst_dir_fd=checked,
-                                follow_symlinks=True)
-                    except FileExistsError as error:
-                        raise ValueError("A walkthrough export already has this destination") from error
-                    try:
-                        os.fsync(checked)
-                    except OSError as error:
-                        raise ValueError("Publication could not be confirmed. Check the archive before retrying") from error
+            pending = f".kodi-lab-export-{uuid4().hex}.part"
+            flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            fd = os.open(pending, flags, 0o666, dir_fd=directory)
+            written = os.fstat(fd)
+            try:
+                with os.fdopen(fd, "w+b") as stream:
+                    yield stream, None
+                    if sha256(walkthrough_bundle._read(take / walkthrough_bundle.REVIEW, 512 * 1024)).hexdigest() != digest:
+                        raise ValueError("The walkthrough changed during archive export")
+                    stream.flush()
+                    if not 0 < os.fstat(fd).st_size <= PACKAGE_LIMIT:
+                        raise ValueError("The complete walkthrough exceeds the archive file limit")
+                    os.fsync(fd)
+                    configuration, configured_digest = settings["configuration"]
+                    _, current_digest = video.read_plan_with_digest(configuration, limit=16 * 1024)
+                    if current_digest != configured_digest:
+                        raise ValueError("The archive configuration changed during export")
+                    with _walkthrough_dir(settings) as checked:
+                        _admit(checked, 0)
+                        if approval is not None:
+                            with ZipFile(stream) as bundle:
+                                content = _identity(json.loads(bundle.read("bundle.json")))
+                            if _approval_digest(approval) != content:
+                                raise ValueError("Owner approval does not match the verified walkthrough package")
+                        if not os.path.samestat(
+                            os.stat(pending, dir_fd=checked, follow_symlinks=False), written
+                        ):
+                            raise ValueError("The walkthrough archive staging entry changed")
+                        try:
+                            os.link(pending, filename, src_dir_fd=checked, dst_dir_fd=checked,
+                                    follow_symlinks=False)
+                        except FileExistsError as error:
+                            raise ValueError("A walkthrough export already has this destination") from error
+                        try:
+                            published = os.stat(filename, dir_fd=checked, follow_symlinks=False)
+                            if not os.path.samestat(published, written):
+                                raise OSError("The published entry changed")
+                            os.fsync(checked)
+                        except OSError as error:
+                            raise ValueError("Publication could not be confirmed. Check the archive before retrying") from error
+            finally:
+                # Close before removing this attempt's staging entry on NFS.
+                try:
+                    info = os.stat(pending, dir_fd=directory, follow_symlinks=False)
+                    if os.path.samestat(info, written):
+                        os.unlink(pending, dir_fd=directory)
+                except OSError:
+                    pass
+
 
     index = walkthrough_bundle.save(take, Path(filename), require_complete=True, archive_output=stage)
     return {"state": "published", "filename": filename, "native_sha256": index["native_sha256"]}
