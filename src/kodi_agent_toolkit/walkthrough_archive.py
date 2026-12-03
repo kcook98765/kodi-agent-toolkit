@@ -8,12 +8,15 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import stat
+from zipfile import ZipFile
 
 from . import video, walkthrough_bundle
 
 DIRECTORY = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 RESERVE = 256 * 1024**2
 PACKAGE_LIMIT = 160 * 1024**2
+APPROVALS = Path("/etc/kodi-lab/walkthrough-archive-approvals")
+APPROVAL_UID = 0
 
 
 def _settings(path: Path) -> dict:
@@ -95,7 +98,67 @@ def _record_status(settings: dict, code: str) -> None:
         os.close(fd)
 
 
-def _publish(take: Path, settings: dict) -> dict:
+def _identity(value: object) -> str:
+    return sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _approval_file(take: Path, registry: Path, settings: dict) -> Path:
+    configuration, digest = settings["configuration"]
+    identity = _identity([str(registry.resolve(strict=True)), str(configuration), digest,
+                          str(take.resolve(strict=True))])
+    return APPROVALS / f"{identity}.sha256"
+
+
+def _approval_digest(path: Path) -> str | None:
+    if APPROVALS.resolve() != APPROVALS:
+        raise ValueError("Use the physical owner-controlled walkthrough approval directory")
+    try:
+        directory = os.open(APPROVALS, DIRECTORY)
+    except FileNotFoundError:
+        return None
+    try:
+        info = os.fstat(directory)
+        parent = APPROVALS.parent.stat()
+        if any(entry.st_uid != APPROVAL_UID or entry.st_mode & 0o022 for entry in (parent, info)):
+            raise ValueError("Walkthrough approval directory must be owned and writable only by the administrator")
+        try:
+            file = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        except FileNotFoundError:
+            return None
+        with os.fdopen(file, "rb") as source:
+            info = os.fstat(source.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != APPROVAL_UID or info.st_mode & 0o022:
+                raise ValueError("Walkthrough approval must be a regular administrator-controlled file")
+            raw = source.read(66)
+            if len(raw) == 65 and raw.endswith(b"\n"):
+                digest = raw[:-1].decode("ascii", errors="replace")
+                if video.SHA256_PATTERN.fullmatch(digest):
+                    return digest
+            raise ValueError("Walkthrough approval must contain one package SHA-256")
+    finally:
+        os.close(directory)
+
+
+def _automatic_settings(registry: Path) -> dict | None:
+    configured = video.read_plan(registry).get("media_archive_site")
+    if configured is not None:
+        settings = _settings(Path(configured))
+        if "walkthroughs" in settings["automatic"]:
+            return settings
+    return None
+
+
+def approval_identity(take: Path, registry: Path) -> dict:
+    """Identify a complete verified package without granting approval or writing an archive."""
+    settings = _automatic_settings(registry)
+    if settings is None:
+        raise ValueError("Automatic walkthrough archive export is disabled for this registry")
+    approval = _approval_file(take, registry, settings)
+    index = walkthrough_bundle.save(take, None, require_complete=True)
+    return {"approval_file": str(approval), "package_sha256": _identity(index)}
+
+
+def _publish(take: Path, settings: dict, approval: Path | None) -> dict:
     manifest = walkthrough_bundle._read(take / walkthrough_bundle.REVIEW, 512 * 1024)
     digest = sha256(manifest).hexdigest()
     filename = f"walkthrough-{digest}.zip"
@@ -120,6 +183,11 @@ def _publish(take: Path, settings: dict) -> dict:
                     raise ValueError("The archive configuration changed during export")
                 with _walkthrough_dir(settings) as checked:
                     _admit(checked, 0)
+                    if approval is not None:
+                        with ZipFile(stream) as bundle:
+                            content = _identity(json.loads(bundle.read("bundle.json")))
+                        if _approval_digest(approval) != content:
+                            raise ValueError("Owner approval does not match the verified walkthrough package")
                     try:
                         os.link(f"/proc/self/fd/{fd}", filename, dst_dir_fd=checked,
                                 follow_symlinks=True)
@@ -139,10 +207,10 @@ def publish(take: Path, site: Path) -> dict:
     return _export(take, _settings(site))
 
 
-def _export(take: Path, settings: dict) -> dict:
+def _export(take: Path, settings: dict, approval: Path | None = None) -> dict:
     code = "archive_published"
     try:
-        return _publish(take, settings)
+        return _publish(take, settings, approval)
     except OSError as error:
         code = "archive_disk_headroom" if error.errno in {errno.ENOSPC, errno.EDQUOT} else "archive_unavailable"
         raise
@@ -160,19 +228,33 @@ def _export(take: Path, settings: dict) -> dict:
             pass
 
 
+def _publish_approved(take: Path, registry: Path) -> dict | None:
+    settings = _automatic_settings(registry)
+    if settings is None:
+        return None
+    approval = _approval_file(take, registry, settings)
+    if _approval_digest(approval) is None:
+        return {"state": "approval_required"}
+    return _export(take, settings, approval)
+
+
+def retry(take: Path, registry: Path) -> dict:
+    """Submit a retained complete take to the same package approval check."""
+    archive = _publish_approved(take, registry)
+    if archive is None:
+        raise ValueError("Automatic walkthrough archive export is disabled for this registry")
+    if archive["state"] == "approval_required":
+        raise ValueError("Owner approval is required for this walkthrough package")
+    return archive
+
+
 def publish_if_configured(take: Path, registry: Path, result: dict) -> dict:
-    """Only a registry explicitly enrolled by the host operator may auto-export."""
+    """Auto-export only an individually approved complete package from an enrolled registry."""
     if result.get("state") != "complete":
         return result
-    configured = video.read_plan(registry).get("media_archive_site")
-    if configured is None:
-        return result
     try:
-        settings = _settings(Path(configured))
-        if "walkthroughs" not in settings["automatic"]:
-            return result
-        archive = _export(take, settings)
+        archive = _publish_approved(take, registry)
     except (KeyError, TypeError, ValueError, OSError) as error:
         message = str(error) if isinstance(error, ValueError) else "Walkthrough archive unavailable"
         archive = {"state": "failed", "message": message}
-    return {**result, "archive": archive}
+    return {**result, "archive": archive} if archive is not None else result

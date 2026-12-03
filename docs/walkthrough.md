@@ -393,11 +393,35 @@ ZIP. Private delivery records, service/job state, registry and credentials
 stay in their existing locations. The archive never replaces a published file.
 The operator controls access, backup and removal of published ZIPs.
 
-For unattended use, the operator can set `media_archive_site` in the
-protected walkthrough site registry to the physical installer configuration
-path and independently enable the `walkthroughs` automatic export category
-in Kodi Lab's host installer. Enroll projects whose walkthroughs and author
-text may be read by the archive group. A completed run or successful recovery
-reports archive success or failure in its job status. The verified local take
-remains available if export fails. Metadata-only bundles continue to support
-offline authoring without the archive's complete-media requirement.
+For automatic export, the operator sets `media_archive_site` in the protected
+registry to the physical installer configuration path and enables the
+`walkthroughs` automatic category in the Kodi Lab host installer. Each
+completed package still needs its own approval. Run the following commands in
+an operator terminal, after reviewing the completed take and confirming that
+the archive group may read its media and author text.
+
+```bash
+kodi-toolkit walkthrough archive-identity take-review --registry /path/to/private/sites.json
+sudo install -d -o root -g root -m 0755 /etc/kodi-lab/walkthrough-archive-approvals
+# Use the exact package_sha256 and approval_file printed above.
+printf '%s\n' '<package_sha256>' | sudo tee '<approval_file>' >/dev/null
+kodi-toolkit walkthrough archive-retry take-review --registry /path/to/private/sites.json
+```
+
+The administrator-controlled file grants permission only for that verified
+package at that take path, in that registry and archive configuration. Changes
+to archived content require review and a new digest. The package digest covers
+the verified index of every member, including the media and companion text.
+Preparing the digest alone grants no permission. The restricted Walkthroughs
+launcher exposes no archive approval, manual export or retry command. Keep the
+host administrator account and unrestricted host tools outside agent authority.
+
+A completed run or first completion through recovery reports archive success,
+failure or `approval_required`. If review takes place after completion, use
+`archive-retry` to submit the approved package. It also works after an export
+failure or restart. The internal take is preserved and an existing destination
+is never replaced. The administrator can remove the approval file to revoke
+consent. Repeated recovery of a completed take does not restore a file that the
+owner removed from the archive. Host archive approval grants no permission to
+send or publish media elsewhere. Metadata-only bundles continue to support
+offline authoring.

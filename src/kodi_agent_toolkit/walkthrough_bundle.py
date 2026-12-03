@@ -1,7 +1,7 @@
 """Archive and reuse native walkthrough evidence without a Lab storage dependency."""
 
 from collections.abc import Callable
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, ExitStack, nullcontext
 from hashlib import sha256
 from importlib.metadata import version
 import json
@@ -187,11 +187,11 @@ def _check_complete(root: Path, names: set[str], state: str, *, archive: bool) -
     }
 
 
-def save(source: Path, destination: Path, *, include_video: bool = False,
+def save(source: Path, destination: Path | None, *, include_video: bool = False,
          original: Path | None = None, request: Path | None = None, previous: Path | None = None,
          require_complete: bool = False,
          archive_output: Callable[[], AbstractContextManager[tuple[BinaryIO, Path | None]]] | None = None) -> dict:
-    """Save a standalone storyboard or verified take in a private, portable ZIP."""
+    """Verify and index a bundle, optionally saving it as a private, portable ZIP."""
     if source.is_symlink():
         raise ValueError("Select a physical take directory or storyboard")
     root = source if source.is_dir() else None
@@ -260,8 +260,14 @@ def save(source: Path, destination: Path, *, include_video: bool = False,
                 and video.SHA256_PATTERN.fullmatch(item["sha256"])
             }
             _review_associations(root, state, index["media_review_assets"])
-    context = archive_output() if archive_output is not None else video.private_output(destination)
-    with context as (output, _), ZipFile(output, "w") as archive:
+    if archive_output is not None:
+        context = archive_output()
+    elif destination is not None:
+        context = video.private_output(destination)
+    else:
+        context = nullcontext((None, None))
+    with context as (output, _), ExitStack() as stack:
+        archive = stack.enter_context(ZipFile(output, "w")) if output is not None else None
         for name, item in sorted(files.items()):
             data = item if isinstance(item, bytes) else _read(item, _limit(name))
             _validate_member(name, data)
@@ -269,9 +275,11 @@ def save(source: Path, destination: Path, *, include_video: bool = False,
             if name in expected and expected[name] != checksum:
                 raise ValueError("A verified walkthrough input changed during export")
             index["files"][name] = {"bytes": len(data), "sha256": checksum}
-            archive.writestr(name, data, compress_type=ZIP_STORED if name in MEDIA else ZIP_DEFLATED)
-        archive.writestr("bundle.json", json.dumps(index, indent=2, ensure_ascii=False) + "\n",
-                         compress_type=ZIP_DEFLATED)
+            if archive is not None:
+                archive.writestr(name, data, compress_type=ZIP_STORED if name in MEDIA else ZIP_DEFLATED)
+        if archive is not None:
+            archive.writestr("bundle.json", json.dumps(index, indent=2, ensure_ascii=False) + "\n",
+                             compress_type=ZIP_DEFLATED)
     return index
 
 
