@@ -103,6 +103,11 @@ class AutonomyTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             _command(["environments", "--registry", "other.json"])
 
+    def test_launcher_has_no_archive_approval_or_publication_command(self):
+        for action in ("archive", "archive-identity", "archive-retry"):
+            with self.subTest(action=action), self.assertRaises(SystemExit):
+                _command([action, "take-safe"])
+
     def test_issuer_rejects_fabricated_metadata(self):
         receipt = {"state": "ready", "recording": "1" * 32, "incarnation": "2" * 64,
                    "generation": "omega", "started_at": "2026-01-01T00:00:00+00:00",

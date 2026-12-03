@@ -239,13 +239,57 @@ class WalkthroughTest(unittest.TestCase):
                 }}}))
                 registry = root / "registry.json"
                 registry.write_text(json.dumps({"media_archive_site": str(site)}))
+                other = root / "other-take"
+                other.mkdir()
+                for name in ("original.mp4", "resolved-plan.json", "receipt.json", "events.json"):
+                    shutil.copyfile(root / name, other / name)
+                shutil.copytree(output, other / "review")
+                approvals = root / "approvals"
+                approvals.mkdir(mode=0o755)
                 incomplete = {"state": "partial"}
-                self.assertEqual(walkthrough_archive.publish_if_configured(root, registry, incomplete), incomplete)
-                result = walkthrough_archive.publish_if_configured(root, registry, {"state": "complete"})
-                self.assertEqual(result["archive"]["state"], "published")
-                published = subdirectory / result["archive"]["filename"]
+                complete = {"state": "complete"}
+                required = {"state": "approval_required"}
+                with patch.multiple(walkthrough_archive, APPROVALS=approvals, APPROVAL_UID=os.geteuid()):
+                    self.assertEqual(walkthrough_archive.publish_if_configured(root, registry, incomplete), incomplete)
+                    self.assertEqual(walkthrough_archive.publish_if_configured(root, registry, complete)["archive"],
+                                     required)
+                    identity = walkthrough_archive.approval_identity(root, registry)
+                    approval = Path(identity["approval_file"])
+                    approval.write_text(identity["package_sha256"] + "\n")
+                    approval.chmod(0o644)
+                    self.assertEqual(walkthrough_archive.approval_identity(other, registry)["package_sha256"],
+                                     identity["package_sha256"])
+                    self.assertEqual(walkthrough_archive.publish_if_configured(other, registry, complete)["archive"],
+                                     required)
+                    self.assertFalse(list(subdirectory.iterdir()))
+
+                    approval.chmod(0o666)
+                    self.assertEqual(walkthrough_archive.publish_if_configured(root, registry, complete)["archive"]["state"],
+                                     "failed")
+                    approval.chmod(0o644)
+                    request = root / "request.txt"
+                    request.write_text("Altered public package companion")
+                    changed = walkthrough_archive.publish_if_configured(root, registry, complete)["archive"]
+                    self.assertIn("Owner approval does not match", changed["message"])
+                    request.unlink()
+                    self.assertFalse(list(subdirectory.iterdir()))
+
+                    unavailable = archive / "unavailable"
+                    subdirectory.rename(unavailable)
+                    failure = walkthrough_archive.publish_if_configured(root, registry, complete)
+                    self.assertEqual(failure["state"], "complete")
+                    self.assertEqual(failure["archive"]["state"], "failed")
+                    self.assertEqual(original.read_bytes(), (root / "original.mp4").read_bytes())
+                    unavailable.rename(subdirectory)
+                    result = walkthrough_archive.retry(root, registry)
+                    self.assertEqual(result["state"], "published")
+                    with self.assertRaisesRegex(ValueError, "already has"):
+                        walkthrough_archive.retry(root, registry)
+                    self.assertEqual(walkthrough_archive.publish_if_configured(other, registry, complete)["archive"],
+                                     required)
+                published = subdirectory / result["filename"]
                 first = published.read_bytes()
-                self.assertEqual((status_directory / "walkthrough.txt").read_text(), "archive_published\n")
+                self.assertEqual((status_directory / "walkthrough.txt").read_text(), "archive_destination_exists\n")
                 with self.assertRaisesRegex(ValueError, "already has"):
                     walkthrough_archive.publish(root, site)
                 self.assertEqual(first, published.read_bytes())

@@ -76,6 +76,11 @@ def main(argv: list[str] | None = None) -> int:
     archive = walk.add_parser("archive", help="Export a complete package to the operator-configured Lab archive")
     archive.add_argument("take", type=Path)
     archive.add_argument("--site", required=True, type=Path, help="Kodi Lab site archive configuration")
+    identify = walk.add_parser("archive-identity", help="Verify a completed package and show its owner approval identity")
+    retry_archive = walk.add_parser("archive-retry", help="Retry archive publication with existing package approval")
+    for action in (identify, retry_archive):
+        action.add_argument("take", type=Path)
+        action.add_argument("--registry", required=True, type=Path, help="Operator-controlled walkthrough registry")
     bundle = walk.add_parser("bundle", help="Save, load or revise a reusable walkthrough")
     bundle_actions = bundle.add_subparsers(dest="bundle_action", required=True)
     bundle_save = bundle_actions.add_parser("save", help="Archive a private take or storyboard")
@@ -208,6 +213,10 @@ def main(argv: list[str] | None = None) -> int:
             elif args.walk_action == "archive":
                 from .walkthrough_archive import publish
                 result = publish(args.take, args.site)
+            elif args.walk_action in {"archive-identity", "archive-retry"}:
+                from .walkthrough_archive import approval_identity, retry
+                action = approval_identity if args.walk_action == "archive-identity" else retry
+                result = action(args.take, args.registry)
             elif args.walk_action == "bundle":
                 from . import walkthrough_bundle as bundle
                 if args.bundle_action == "save":
