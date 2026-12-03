@@ -391,14 +391,16 @@ Captioned MP4, result and thumbnail PNGs, subtitles, chapters, procedure,
 description, storyboard, capture provenance and checksums travel in the same
 ZIP. Private delivery records, service/job state, registry and credentials
 stay in their existing locations. The archive never replaces a published file.
-The operator controls access, backup and removal of published ZIPs.
+**Exported media is outside Kodi Lab's access controls.** Other host or network
+users may be able to read or change exported media. The operator is responsible
+for permissions, security, backups, retention and cleanup.
 
 For automatic export, the operator sets `media_archive_site` in the protected
 registry to the physical installer configuration path and enables the
 `walkthroughs` automatic category in the Kodi Lab host installer. Each
 completed package still needs its own approval. Run the following commands in
-an operator terminal, after reviewing the completed take and confirming that
-the archive group may read its media and author text.
+an operator terminal, after reviewing the completed take and confirming who
+can access its media and author text at the destination.
 
 ```bash
 kodi-toolkit walkthrough archive-identity take-review --registry /path/to/private/sites.json
@@ -420,7 +422,9 @@ A completed run or first completion through recovery reports archive success,
 failure or `approval_required`. If review takes place after completion, use
 `archive-retry` to submit the approved package. It also works after an export
 failure or restart. The internal take is preserved and an existing destination
-is never replaced. The administrator can remove the approval file to revoke
+is never replaced. If a crash leaves a hidden `.kodi-lab-export-*.part` file,
+the operator can remove it after confirming that export is no longer running.
+The administrator can remove the approval file to revoke
 consent. Repeated recovery of a completed take does not restore a file that the
 owner removed from the archive. Host archive approval grants no permission to
 send or publish media elsewhere. Metadata-only bundles continue to support
