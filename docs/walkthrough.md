@@ -62,7 +62,7 @@ and stop that runtime first. Review the snapshot quota before saving a
 reusable baseline. Kodi Lab sample-pack selection and cross-site provisioning
 may require an operator-prepared site. Use the installed capabilities and
 server-side permissions. An operator approves the private dependency catalog.
-A managed public-repository test profile cannot record. Use the verified
+A managed external repository test profile cannot record. Use the verified
 package provenance from that lane when preparing an isolated recording slot.
 [Managed workflow](../.agents/skills/kodi-mcp-testing/references/managed-agent-workflow.md)
 

@@ -60,32 +60,37 @@ before retrying the same approved package.
 
 ## Optional public repository release test
 
-Use this workflow only when the operator explicitly approves release testing
-on a separate disposable Linux Lab site. Read authenticated `tools/list`
-for the four `managed_public_*` tools. Ask the operator for the exact
-repository installer, target version and archive digests, and approved Omega
-catalog. Approval and revocation are local operator actions. The normal
-private-feed workflow still rejects repository installer ZIPs.
+Run this workflow only with operator approval for a separate disposable Linux
+Lab site. Read authenticated `tools/list` for all four `managed_public_*`
+tools. Keep them out of the default permission set. The host operator reviews,
+approves and revokes the exact installer, catalog, package and HTTPS route.
 
-1. Acquire the managed owner. Use `managed_public_repository_status` and
-   `managed_public_repository_select` for the approved `repository.ai.kodi`.
-   The disposable site must have no prepared working profiles.
-2. Prepare and Start Omega. Install the reviewed baseline and non-system
-   dependencies through the private feed.
-3. Use `managed_public_install` for the exact passive installer, then
-   `managed_public_catalog` for the reviewed metadata, then
-   `managed_public_install` for the reviewed add-on ID, version and digest.
-   Supply service consent only when authorized. Check the enabled version,
-   original repository origin, verified bytes and dependencies in the result.
-4. Stop any playback, Stop Omega and release ownership. If Stop or the
-   operation outcome is unconfirmed, report the receipt and have the operator
-   verify teardown and recover. Do not replay the install to clear a receipt.
+1. Acquire the managed lease and call `managed_public_repository_status`.
+   Require `contract_version: 2`. Select the operator's intended repository
+   from `approvals` with its `repository` ID and `approval_digest`. Use
+   `managed_public_repository_select`. If the list is empty, stale, or the
+   intended repository is unclear, stop and return the status to the operator.
+   A legacy single-approval response requires a Lab upgrade for this workflow.
+2. Prepare and Start Omega on that site. Ask the host operator to include
+   the exact private baseline and non-system prerequisites in the reviewed
+   private catalog before installing them. During this test, the agent can
+   install only those private ZIPs alongside the approved external packages.
+   Use passive inspection. Send requests for direct Kodi input or workspace
+   deployment to the administrator.
+3. Use `managed_public_install` for the selected passive installer. Verify
+   the native catalog with `managed_public_catalog`, then install the exact
+   approved add-on using its ID, version and digest. Supply service consent
+   only when authorized. Read back the enabled version, original repository,
+   exact bytes and dependencies.
+4. Stop playback, Stop Omega and release ownership. If Stop or an operation
+   is unconfirmed, report the receipt so the operator can verify teardown and
+   Recover. Keep previously installed add-ons and retained profiles intact.
 
-The relay restricts CONNECT and visible TLS server names. Encrypted paths and
-authority headers on shared Pages infrastructure are outside that boundary.
-Public content can change before installation, and a native service can start
-before verification. Keep this test on the approved disposable site. Scope
-any client permissions to the four exact tools on the disposable connection.
+An approval permits the selected HTTPS hostname and pinned address during the
+disposable test. Encrypted paths and authority headers are outside relay
+visibility. Remote content can change and Kodi can start a service before
+post-install verification. Ask the operator to use the private feed when exact
+reviewed bytes must be controlled before installation.
 [Operator guide](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-PUBLIC-REPOSITORY.md)
 
 [Exact tool contract](current-contract.md) · [External Kodi](mcp.md)
