@@ -106,4 +106,4 @@ leaves the media identity unverified. Use supported authorized native
 controls for Pause, replacement and Stop. Verify idle while Kodi is still
 running before requesting managed shutdown.
 
-Use the ordinary private-feed workflow when these tools are unavailable. Use a current Lab with contract version 2 for a generic external repository test. Earlier Lab versions may expose the same names with a fixed-site contract.
+Use the ordinary private-feed workflow when these tools are unavailable. Use a current Lab with contract version 2 for a generic external repository test. Earlier Lab versions may expose the same names with a fixed-site contract. In the disposable session, direct native input and workspace deployment require an administrator. Agent private-feed installation requires an exact ZIP from the host-reviewed catalog.

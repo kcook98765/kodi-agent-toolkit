@@ -44,6 +44,8 @@ class ManagedContractTests(unittest.TestCase):
         for field in ("tools/list", "contract_version: 2", "approvals", "approval_digest"):
             self.assertIn(field, workflow)
         self.assertIn("host operator reviews,", workflow)
+        self.assertIn("install only those private ZIPs", workflow)
+        self.assertIn("Use passive inspection", workflow)
         self.assertIn("legacy single-approval response requires a Lab upgrade", workflow)
 
     def test_no_tracked_personal_repository_reference(self):

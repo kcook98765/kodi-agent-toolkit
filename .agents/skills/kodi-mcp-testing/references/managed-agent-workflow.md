@@ -71,8 +71,12 @@ approves and revokes the exact installer, catalog, package and HTTPS route.
    `managed_public_repository_select`. If the list is empty, stale, or the
    intended repository is unclear, stop and return the status to the operator.
    A legacy single-approval response requires a Lab upgrade for this workflow.
-2. Prepare and Start Omega on that site. Install required non-system
-   prerequisites through the reviewed private feed.
+2. Prepare and Start Omega on that site. Ask the host operator to include
+   the exact private baseline and non-system prerequisites in the reviewed
+   private catalog before installing them. During this test, the agent can
+   install only those private ZIPs alongside the approved external packages.
+   Use passive inspection. Send requests for direct Kodi input or workspace
+   deployment to the administrator.
 3. Use `managed_public_install` for the selected passive installer. Verify
    the native catalog with `managed_public_catalog`, then install the exact
    approved add-on using its ID, version and digest. Supply service consent
