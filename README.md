@@ -61,9 +61,7 @@ and preserves its errors and warnings alongside the Toolkit's source, type and
 package checks. Treat a pass as submission preflight. Test native behavior on
 the Kodi versions and platforms you intend to support, and follow Kodi's own
 [submission and review process](https://kodi.wiki/view/Submitting_Add-ons) for
-official acceptance. Distribution through
-[kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo) is a separate,
-optional process. [Validation stages](docs/validation.md)
+official acceptance. [Validation stages](docs/validation.md)
 
 ## Kodi Lab integration and evidence
 

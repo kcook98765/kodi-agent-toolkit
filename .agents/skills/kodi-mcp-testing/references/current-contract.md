@@ -50,7 +50,7 @@ At or above capacity, `remaining` is zero and a new name returns
 Existing snapshots remain available to list, restore, and explicitly delete
 with the usual permissions.
 
-### Disposable Omega public repository tools
+### Disposable Omega external repository tools
 
 Use the managed owner and the separate operator approval described in the
 [managed workflow](managed-agent-workflow.md#optional-public-repository-release-test).
@@ -58,10 +58,10 @@ These calls use `generation="omega"`.
 
 | Tool | Required fields | Purpose |
 | --- | --- | --- |
-| `managed_public_repository_status` | — | Read the approval identities and selection state. |
-| `managed_public_repository_select` | `repository` | Select the operator-approved repository on an unprepared disposable site. |
-| `managed_public_catalog` | — | Verify the approved catalog through native Kodi. |
-| `managed_public_install` | `addon`, `version`, `digest` | Install the approved passive repository or exact update. Optional `allow_services` is the string `true` or `false`. |
+| `managed_public_repository_status` | — | Discover host approvals and the selection. The generic contract returns `contract_version: 2` and `approvals`. |
+| `managed_public_repository_select` | `repository` | Select an existing approval on an unprepared disposable site. Pass the discovered `approval_digest` on contract version 2. |
+| `managed_public_catalog` | — | Refresh and verify Kodi’s exact catalog and package version. |
+| `managed_public_install` | `addon`, `version`, `digest` | Install the approved passive repository or exact add-on. Optional `allow_services` is the string `true` or `false`. |
 
 ## External tools
 
@@ -105,3 +105,5 @@ The optional keys disclose no raw path, URL or title. A missing key or match
 leaves the media identity unverified. Use supported authorized native
 controls for Pause, replacement and Stop. Verify idle while Kodi is still
 running before requesting managed shutdown.
+
+Use the ordinary private-feed workflow when these tools are unavailable. Use a current Lab with contract version 2 for a generic external repository test. Earlier Lab versions may expose the same names with a fixed-site contract.
